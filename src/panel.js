@@ -12,7 +12,7 @@ export function esc(v) {
 
 // Dónde sacar la clave de cada proveedor (se muestra al elegirlo).
 const AYUDA_CLAVE = {
-  agy: 'No necesita clave: usa tu suscripción de Gemini o Antigravity. Guarda los cambios y luego toca «Iniciar sesión con Google».',
+  agy: 'No pide clave: responde, escucha las notas de voz y mira las imágenes con tu suscripción de Google. Guarda los cambios y luego toca «Iniciar sesión con Google».',
   gemini: 'Gemini tiene nivel gratuito. Crea tu clave en aistudio.google.com.',
   groq: 'Groq tiene nivel gratuito. Crea tu clave en console.groq.com.',
   openai: 'Crea tu clave en platform.openai.com, sección API keys.',
@@ -414,7 +414,7 @@ ${usaAgy(a) ? bloqueCuentaGoogle(d) : ''}
 <section class="bloque campos" id="ia" aria-labelledby="t-ia" style="margin-bottom:28px"><h2 id="t-ia">Inteligencia artificial</h2>
 <p class="ia-estado ${iaLista ? 'lista' : 'falta'}">${usaAgy(a) ? (iaLista ? 'Sesión abierta con tu cuenta de Google: el asistente puede responder.' : 'Falta iniciar sesión con tu cuenta de Google: sin ella el asistente no responde.') : iaLista ? 'Clave guardada: el asistente puede responder.' : 'Falta la clave: sin ella el asistente no responde.'}</p>
 <div class="dos"><div class="campo"><label for="proveedor">Proveedor</label><select name="proveedor" id="proveedor">${opciones}</select></div>
-<div class="campo"><label for="ia_clave">Clave de la API</label><input type="password" id="ia_clave" name="ia_clave" autocomplete="off" placeholder="${a.ia_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave'}"></div></div>
+<div class="campo" id="campo-clave"${usaAgy(a) ? ' hidden' : ''}><label for="ia_clave">Clave de la API</label><input type="password" id="ia_clave" name="ia_clave" autocomplete="off" placeholder="${a.ia_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave'}"></div></div>
 <p id="ayuda-clave" style="margin:-6px 0 0;color:var(--suave);font-size:.9rem">${esc(AYUDA_CLAVE[a.proveedor] || '')}</p>
 <details${a.proveedor === 'otro' ? ' open' : ''} id="avanzado"><summary>Elegir otro modelo</summary>
 <div class="dos"><div class="campo"><label for="ia_modelo">Modelo</label><input type="text" name="ia_modelo" id="ia_modelo" value="${esc(a.ia_modelo)}"></div>
@@ -423,8 +423,8 @@ ${usaAgy(a) ? bloqueCuentaGoogle(d) : ''}
 ${modelos}
 ${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_clave" value="si"><span><strong>Borrar la clave guardada</strong><span>El asistente dejará de responder hasta que pegues otra.</span></span></label>' : ''}
 </details>
-<details${a.audio_clave ? ' open' : ''} id="audios"><summary>IA para notas de voz e imágenes (opcional)</summary>
-<p style="margin:8px 0 0;color:var(--suave);font-size:.9rem">${a.audio_clave ? 'Clave de Gemini guardada: Gemini escucha las notas de voz y mira las imágenes, y la respuesta la escribe la IA de arriba.' : 'Pega aquí una clave de Gemini (Google AI Studio) para que Gemini escuche las notas de voz y mire las imágenes, y la IA de arriba solo escriba las respuestas. Útil con Claude o DeepSeek, que no escuchan audios. Sin ella, todo lo hace la IA de arriba. La clave es gratis: entra a aistudio.google.com con tu cuenta de Google y toca «Get API key». Si arriba elegiste «Gemini con tu cuenta de Google», no hace falta: tu suscripción ya escucha los audios y mira las imágenes.'}</p>
+<details${a.audio_clave ? ' open' : ''} id="audios"${usaAgy(a) ? ' hidden' : ''}><summary>IA para notas de voz e imágenes (opcional)</summary>
+<p style="margin:8px 0 0;color:var(--suave);font-size:.9rem">${a.audio_clave ? 'Clave de Gemini guardada: Gemini escucha las notas de voz y mira las imágenes, y la respuesta la escribe la IA de arriba.' : 'Pega aquí una clave de Gemini (Google AI Studio) para que Gemini escuche las notas de voz y mire las imágenes, y la IA de arriba solo escriba las respuestas. Útil con Claude o DeepSeek, que no escuchan audios. Sin ella, todo lo hace la IA de arriba. La clave es gratis: entra a aistudio.google.com con tu cuenta de Google y toca «Get API key».'}</p>
 <div class="dos"><div class="campo"><label for="audio_clave">Clave de Gemini</label><input type="password" id="audio_clave" name="audio_clave" autocomplete="off" placeholder="${a.audio_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave de Google AI Studio'}"></div>
 <div class="campo"><label for="audio_modelo">Modelo de Gemini</label><input type="text" id="audio_modelo" name="audio_modelo" value="${esc(a.audio_modelo || 'gemini-3.8-flash')}"></div></div>
 ${a.audio_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_audio_clave" value="si"><span><strong>Borrar la clave de Gemini</strong><span>Las notas de voz y las imágenes volverán a la IA de arriba.</span></span></label>' : ''}
@@ -456,7 +456,7 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 }
 
 const SCRIPT_AJUSTES = `const sel=document.getElementById('proveedor'),ayuda=document.getElementById('ayuda-clave');
-sel.addEventListener('change',()=>{const o=sel.selectedOptions[0];document.getElementById('ia_url').value=o.dataset.url||'';document.getElementById('ia_modelo').value=o.dataset.modelo||'';ayuda.textContent=o.dataset.ayuda||'';if(sel.value==='otro')document.getElementById('avanzado').open=true;});`;
+sel.addEventListener('change',()=>{const o=sel.selectedOptions[0];document.getElementById('ia_url').value=o.dataset.url||'';document.getElementById('ia_modelo').value=o.dataset.modelo||'';ayuda.textContent=o.dataset.ayuda||'';const agy=sel.value==='agy';document.getElementById('campo-clave').hidden=agy;document.getElementById('audios').hidden=agy;if(sel.value==='otro')document.getElementById('avanzado').open=true;});`;
 
 // Sube cada archivo tal cual; el servidor saca el texto y lo divide.
 const SCRIPT_DOCUMENTOS = `const zona=document.getElementById('soltar'),entrada=document.getElementById('archivo'),progreso=document.getElementById('progreso');
@@ -545,7 +545,7 @@ export function paginaPanel(d) {
   const enlaces = [
     ['inicio', 'Inicio', d.chats.length ? `${d.chats.length} chats` : ''],
     ['conocimiento', 'Lo que sabe', nDocs ? `${nDocs} doc.` : ''],
-    ['ajustes', 'Ajustes', ctx.iaLista ? '' : 'falta la clave'],
+    ['ajustes', 'Ajustes', ctx.iaLista ? '' : usaAgy(a) ? 'falta iniciar sesión' : 'falta la clave'],
   ]
     .map(([k, t, n]) => `<a href="/?ver=${k}"${vista === k ? ' aria-current="page"' : ''}>${t}${n ? `<small>${esc(n)}</small>` : ''}</a>`)
     .join('');
