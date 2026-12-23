@@ -36,7 +36,103 @@ export async function prepararBase() {
       id text PRIMARY KEY,
       creado timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS asistente.documentos (
+      id serial PRIMARY KEY,
+      nombre text NOT NULL,
+      caracteres integer NOT NULL,
+      creado timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS asistente.fragmentos (
+      id bigserial PRIMARY KEY,
+      doc_id integer NOT NULL REFERENCES asistente.documentos(id) ON DELETE CASCADE,
+      n integer NOT NULL,
+      texto text NOT NULL,
+      busqueda tsvector NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS fragmentos_busqueda ON asistente.fragmentos USING gin (busqueda);
+    CREATE INDEX IF NOT EXISTS fragmentos_doc ON asistente.fragmentos (doc_id, n);
   `);
+}
+
+// ---------- Documentos del negocio ----------
+
+export async function guardarDocumento(nombre, fragmentos) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const total = fragmentos.reduce((s, f) => s + f.length, 0);
+    const { rows } = await client.query(
+      'INSERT INTO asistente.documentos (nombre, caracteres) VALUES ($1, $2) RETURNING id',
+      [nombre, total],
+    );
+    const id = rows[0].id;
+    // De a 200 fragmentos por consulta para no armar una sola enorme.
+    for (let i = 0; i < fragmentos.length; i += 200) {
+      const lote = fragmentos.slice(i, i + 200);
+      const valores = [];
+      const params = [];
+      lote.forEach((texto, j) => {
+        const b = params.length;
+        params.push(id, i + j, texto, normalizarBusqueda(texto));
+        valores.push(`($${b + 1}, $${b + 2}, $${b + 3}, to_tsvector('spanish', $${b + 4}))`);
+      });
+      await client.query(`INSERT INTO asistente.fragmentos (doc_id, n, texto, busqueda) VALUES ${valores.join(',')}`, params);
+    }
+    await client.query('COMMIT');
+    return id;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+function normalizarBusqueda(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+export async function listarDocumentos() {
+  const { rows } = await pool.query(
+    `SELECT d.id, d.nombre, d.caracteres, d.creado, count(f.id)::int AS fragmentos
+       FROM asistente.documentos d LEFT JOIN asistente.fragmentos f ON f.doc_id = d.id
+      GROUP BY d.id ORDER BY d.creado DESC`,
+  );
+  return rows;
+}
+
+export async function borrarDocumento(id) {
+  await pool.query('DELETE FROM asistente.documentos WHERE id = $1', [id]);
+}
+
+export async function totalCaracteresDocumentos() {
+  const { rows } = await pool.query('SELECT coalesce(sum(caracteres), 0)::bigint AS total FROM asistente.documentos');
+  return Number(rows[0].total);
+}
+
+// Todos los documentos completos (solo se usa cuando son cortos).
+export async function documentosCompletos() {
+  const { rows } = await pool.query(
+    `SELECT d.nombre, f.texto FROM asistente.fragmentos f JOIN asistente.documentos d ON d.id = f.doc_id
+      ORDER BY d.creado, f.n`,
+  );
+  return rows;
+}
+
+// Fragmentos que más se parecen a las palabras dadas (ya normalizadas).
+export async function buscarFragmentos(palabras, limite = 8) {
+  if (!palabras.length) return [];
+  const consulta = palabras.map((p) => p.replace(/[^a-z0-9ñ]/g, '')).filter(Boolean).join(' | ');
+  if (!consulta) return [];
+  const { rows } = await pool.query(
+    `SELECT d.nombre, f.texto, ts_rank(f.busqueda, q) AS rango
+       FROM asistente.fragmentos f JOIN asistente.documentos d ON d.id = f.doc_id,
+            to_tsquery('spanish', $1) q
+      WHERE f.busqueda @@ q
+      ORDER BY rango DESC LIMIT $2`,
+    [consulta, limite],
+  );
+  return rows;
 }
 
 // Espera a que la base acepte conexiones (en Railway puede arrancar después).

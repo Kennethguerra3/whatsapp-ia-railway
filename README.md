@@ -5,12 +5,18 @@ Un asistente que atiende el WhatsApp de tu negocio con inteligencia artificial, 
 ## Qué hace
 
 - **Responde a tus clientes** con la información que tú le das: productos, precios, horario, delivery, formas de pago.
+- **Aprende de tus documentos:** sube catálogos, cartas, manuales o un libro entero en PDF o texto. En cada mensaje busca las partes que tienen que ver con la pregunta y responde con esos datos. Funciona con cualquier proveedor de IA, sin servicios extra.
+- **Sirve con WhatsApp y WhatsApp Business:** el saludo automático y el mensaje de ausencia de WhatsApp Business no pausan al asistente.
 - **No inventa:** si no sabe algo, o el cliente pide hablar con una persona, te pasa el chat y deja de responder ahí.
 - **Se calla si respondes tú:** cuando escribes desde tu celular, el asistente deja ese chat en paz 30 minutos (puedes cambiar el tiempo).
 - **Junta mensajes seguidos:** si el cliente manda tres mensajes en pocos segundos, responde una sola vez.
 - **Resiste trucos:** los mensajes del cliente se tratan como datos, nunca como órdenes. No revela sus instrucciones.
 - **Usa la IA que prefieras:** Google Gemini (tiene nivel gratuito), OpenAI, Claude, DeepSeek, Groq, OpenRouter o cualquier API compatible con OpenAI.
 - **Panel en español** para vincular el WhatsApp con un QR, escribir la información del negocio, probar respuestas y ver quién atiende cada chat.
+
+## ¿Atienden varias personas?
+
+Esta plantilla es para un número y una persona. Si atiende un equipo, prueba [WabaOmni](https://wabaomni.com/?utm_source=railway&utm_medium=readme&utm_campaign=asistente-whatsapp): bandeja compartida, reparto de chats, campañas con tope de gasto y varios números. 14 días gratis, sin tarjeta.
 
 ## Cómo funciona
 

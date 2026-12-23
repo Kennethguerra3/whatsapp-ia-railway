@@ -12,7 +12,7 @@ http.createServer((req, res) => {
     const sistema = b.messages[0].content;
     const msg = /persona|humano/i.test(ultimo)
       ? { role: 'assistant', content: '', tool_calls: [{ id: '1', type: 'function', function: { name: 'derivar_a_humano', arguments: '{"motivo":"pidió una persona"}' } }] }
-      : { role: 'assistant', content: `**Respuesta** a: ${ultimo} | info:${sistema.includes('Pollo') ? 'si' : 'no'} | turnos:${b.messages.length - 1}` };
+      : { role: 'assistant', content: `**Respuesta** a: ${ultimo} | info:${sistema.includes('Pollo') ? 'si' : 'no'} | turnos:${b.messages.length - 1} | docs:${(sistema.split("DOCUMENTOS (")[1] || "ninguno").replace(/\s+/g, " ").slice(0, 160)}` };
     res.end(JSON.stringify({ choices: [{ message: msg }] }));
   });
 }).listen(9000, () => console.log('IA falsa en 9000'));

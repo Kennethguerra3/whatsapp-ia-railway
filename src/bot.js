@@ -9,8 +9,13 @@
 import * as db from './db.js';
 import * as evo from './evolution.js';
 import { responder } from './ia.js';
+import { contextoPara } from './documentos.js';
 
 const ESPERA_MS = Number(process.env.BOT_ESPERA_MS || 4000);
+// WhatsApp Business manda solo el saludo o el mensaje de ausencia segundos
+// después de que escribe el cliente. Eso sale "desde tu celular", pero no es
+// una respuesta tuya: no debe pausar al asistente.
+const VENTANA_AUTOMATICA_MS = Number(process.env.BOT_VENTANA_AUTOMATICA_MS || 12000);
 const temporizadores = new Map();
 const ocupados = new Set();
 
@@ -70,6 +75,11 @@ export async function procesarEvento(evento) {
     if (await db.fueEnviadoPorBot(key.id)) return { ignorado: 'propio' };
     const ajustes = await db.leerAjustes();
     await db.tocarChat(jid, null);
+    const previo = (await db.historial(jid, 1))[0];
+    if (esRespuestaAutomatica(previo)) {
+      await db.guardarMensaje(jid, 'automático', texto);
+      return { ignorado: 'respuesta-automatica' };
+    }
     await db.guardarMensaje(jid, 'dueño', texto);
     await db.pausarChat(jid, Number(ajustes.minutos_pausa) || 30);
     return { pausado: jid };
@@ -79,6 +89,10 @@ export async function procesarEvento(evento) {
   await db.guardarMensaje(jid, 'cliente', texto);
   programarRespuesta(jid);
   return { programado: jid };
+}
+
+export function esRespuestaAutomatica(previo, ahora = Date.now()) {
+  return Boolean(previo && previo.rol === 'cliente' && ahora - new Date(previo.creado).getTime() < VENTANA_AUTOMATICA_MS);
 }
 
 function programarRespuesta(jid) {
@@ -106,9 +120,14 @@ export async function responderChat(jid) {
     if (chat.pausado_hasta && new Date(chat.pausado_hasta) > new Date()) return { estado: 'pausado' };
 
     const hist = await db.historial(jid, 20);
-    if (!hist.length || hist[hist.length - 1].rol !== 'cliente') return { estado: 'nada-que-responder' };
+    const ultimo = [...hist].reverse().find((m) => m.rol !== 'automático');
+    if (!ultimo || ultimo.rol !== 'cliente') return { estado: 'nada-que-responder' };
 
-    const r = await responder(ajustes, hist);
+    const documentos = await contextoPara(db, hist).catch((e) => {
+      console.error('No se pudieron leer los documentos:', e.message);
+      return '';
+    });
+    const r = await responder(ajustes, hist, documentos);
     let texto = r.texto;
     if (r.derivar) {
       await db.cambiarEstado(jid, 'humano');

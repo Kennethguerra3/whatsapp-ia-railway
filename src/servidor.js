@@ -6,6 +6,7 @@ import * as evo from './evolution.js';
 import { procesarEvento } from './bot.js';
 import { PROVEEDORES, responder, listarModelos } from './ia.js';
 import { paginaPanel, paginaMensaje } from './panel.js';
+import * as docs from './documentos.js';
 
 const PUERTO = Number(process.env.PORT || 3000);
 const CLAVE_PANEL = process.env.PANEL_PASSWORD || '';
@@ -64,6 +65,32 @@ function leerCuerpo(req, limite = 1_000_000) {
   });
 }
 
+function leerBinario(req, limite) {
+  return new Promise((resolve, reject) => {
+    const partes = [];
+    let total = 0;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > limite) {
+        reject(new Error('El archivo pesa más de 20 MB.'));
+        req.destroy();
+        return;
+      }
+      partes.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(partes)));
+    req.on('error', reject);
+  });
+}
+
+async function agregarDocumento(nombre, texto) {
+  const limpio = docs.limpiarTexto(texto).slice(0, docs.MAX_CARACTERES_DOC);
+  if (limpio.length < 20) throw new Error('No encontré texto en el archivo. Si es un PDF escaneado (fotos de páginas), no se puede leer.');
+  const fragmentos = docs.fragmentar(limpio);
+  await db.guardarDocumento(nombre.slice(0, 200), fragmentos);
+  return { caracteres: limpio.length, fragmentos: fragmentos.length };
+}
+
 function enviar(res, codigo, cuerpo, tipo = 'text/html; charset=utf-8', extra = {}) {
   res.writeHead(codigo, {
     'Content-Type': tipo,
@@ -75,24 +102,49 @@ function enviar(res, codigo, cuerpo, tipo = 'text/html; charset=utf-8', extra = 
   res.end(cuerpo);
 }
 
-async function datosPanel(extra = {}) {
-  const ajustes = await db.leerAjustes();
-  let estado = 'desconocido';
+// QR en memoria. Evolution manda cada QR nuevo por el webhook (qrcode.updated).
+// Pedir /instance/connect reinicia la vinculación: si se hace mientras la persona
+// escanea, el código que escaneó deja de valer y tiene que escanear otra vez.
+// Por eso solo se pide cuando no hay QR vigente ni una vinculación en curso.
+const VISTAS = ['inicio', 'conocimiento', 'ajustes'];
+const VIGENCIA_QR = 60_000;
+let qrActual = null; // { base64, t }
+let ultimoConnect = 0;
+
+function guardarQR(base64) {
+  if (typeof base64 === 'string' && base64.startsWith('data:image/')) qrActual = { base64, t: Date.now() };
+}
+
+async function estadoYQR() {
+  let estado;
   try {
     estado = await evo.estadoConexion();
   } catch {
-    estado = 'sin-evolution';
+    return { estado: 'sin-evolution', qr: null };
   }
-  let qr = null;
-  if (estado !== 'open' && estado !== 'sin-evolution') {
-    try {
-      qr = await evo.pedirQR();
-    } catch {
-      qr = null;
-    }
+  if (estado === 'open') {
+    qrActual = null;
+    return { estado, qr: null };
   }
+  const ahora = Date.now();
+  if (qrActual && ahora - qrActual.t < VIGENCIA_QR) return { estado, qr: { base64: qrActual.base64 } };
+  if (ahora - ultimoConnect < VIGENCIA_QR) return { estado, qr: qrActual ? { base64: qrActual.base64 } : null };
+  ultimoConnect = ahora;
+  try {
+    const q = await evo.pedirQR();
+    if (q) guardarQR(q.base64);
+  } catch (e) {
+    console.error('No se pudo pedir el QR:', e.message);
+  }
+  return { estado, qr: qrActual ? { base64: qrActual.base64 } : null };
+}
+
+async function datosPanel(extra = {}) {
+  const ajustes = await db.leerAjustes();
+  const { estado, qr } = await estadoYQR();
   const chats = await db.listarChats(100);
-  return { ajustes, estado, qr, chats, proveedores: PROVEEDORES, instanciaLista, ...extra };
+  const documentos = await db.listarDocumentos();
+  return { ajustes, estado, qr, chats, documentos, proveedores: PROVEEDORES, instanciaLista, ...extra };
 }
 
 async function manejar(req, res) {
@@ -111,6 +163,16 @@ async function manejar(req, res) {
     } catch {
       return;
     }
+    const tipo = String(evento?.event || '').toLowerCase().replace(/_/g, '.');
+    if (tipo === 'qrcode.updated') {
+      const d = evento.data || {};
+      guardarQR(d.qrcode?.base64 || d.base64);
+      return;
+    }
+    if (tipo === 'connection.update') {
+      if (evento.data?.state === 'open') qrActual = null;
+      return;
+    }
     procesarEvento(evento).catch((e) => console.error('Error procesando evento:', e.message));
     return;
   }
@@ -124,22 +186,30 @@ async function manejar(req, res) {
   if (req.method === 'POST' && !mismoOrigen(req)) return enviar(res, 403, 'Origen no permitido', 'text/plain');
 
   if (ruta === '/' && req.method === 'GET') {
-    return enviar(res, 200, paginaPanel(await datosPanel()));
+    return enviar(res, 200, paginaPanel(await datosPanel({ vista: VISTAS.includes(url.searchParams.get('ver')) ? url.searchParams.get('ver') : 'inicio', guardado: url.searchParams.has('guardado'), documentoAgregado: url.searchParams.has('documento') })));
   }
 
   if (ruta === '/qr.json' && req.method === 'GET') {
-    let estado = 'sin-evolution';
-    let qr = null;
-    try {
-      estado = await evo.estadoConexion();
-      if (estado !== 'open') qr = await evo.pedirQR();
-    } catch (e) {
-      console.error('No se pudo pedir el QR:', e.message);
-    }
+    const { estado, qr } = await estadoYQR();
     return enviar(res, 200, JSON.stringify({ estado, qr }), 'application/json', { 'Cache-Control': 'no-store' });
   }
 
   if (req.method !== 'POST') return enviar(res, 404, 'No encontrado', 'text/plain');
+
+  // Subida de un archivo: el panel manda el archivo tal cual, con el nombre en la URL.
+  if (ruta === '/documentos/archivo') {
+    const nombre = (url.searchParams.get('nombre') || '').trim();
+    const json = (codigo, cuerpo) => enviar(res, codigo, JSON.stringify(cuerpo), 'application/json; charset=utf-8');
+    if (!docs.tipoAceptado(nombre)) return json(400, { error: 'Formato no admitido. Sube PDF, TXT, MD o CSV. Si es Word, guárdalo como PDF.' });
+    try {
+      const datos = await leerBinario(req, docs.MAX_BYTES_ARCHIVO);
+      const texto = await docs.textoDeArchivo(nombre, datos);
+      return json(200, await agregarDocumento(nombre, texto));
+    } catch (e) {
+      return json(400, { error: e.message });
+    }
+  }
+
   const form = new URLSearchParams(await leerCuerpo(req));
 
   if (ruta === '/ajustes') {
@@ -147,28 +217,50 @@ async function manejar(req, res) {
     for (const k of ['nombre_negocio', 'instrucciones', 'informacion', 'horario', 'mensaje_derivar', 'proveedor', 'ia_url', 'ia_modelo', 'minutos_pausa']) {
       if (form.has(k)) cambios[k] = form.get(k).trim();
     }
-    cambios.bot_activo = form.get('bot_activo') === 'si' ? 'si' : 'no';
+    // Cada vista guarda solo sus campos: el interruptor solo si venía en el formulario.
+    if (form.has('bot_activo_campo')) cambios.bot_activo = form.get('bot_activo') === 'si' ? 'si' : 'no';
     const clave = (form.get('ia_clave') || '').trim();
     if (clave) cambios.ia_clave = clave;
     if (form.get('borrar_clave') === 'si') cambios.ia_clave = '';
     const p = PROVEEDORES[cambios.proveedor];
     if (p && p.url && !cambios.ia_url) cambios.ia_url = p.url;
     if (p && p.modelo && !cambios.ia_modelo) cambios.ia_modelo = p.modelo;
-    const min = Number(cambios.minutos_pausa);
-    cambios.minutos_pausa = String(Number.isFinite(min) && min >= 0 && min <= 1440 ? Math.round(min) : 30);
+    if ('minutos_pausa' in cambios) {
+      const min = Number(cambios.minutos_pausa);
+      cambios.minutos_pausa = String(Number.isFinite(min) && min >= 0 && min <= 1440 ? Math.round(min) : 30);
+    }
     await db.guardarAjustes(cambios);
-    return enviar(res, 303, '', 'text/plain', { Location: '/?guardado=1' });
+    const vista = VISTAS.includes(form.get('vista')) ? form.get('vista') : 'inicio';
+    return enviar(res, 303, '', 'text/plain', { Location: `/?ver=${vista}&guardado=1` });
+  }
+
+  if (ruta === '/documentos/texto') {
+    const nombre = (form.get('nombre') || '').trim() || 'Texto pegado';
+    try {
+      await agregarDocumento(nombre, form.get('texto') || '');
+    } catch (e) {
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'conocimiento', errorDocumento: e.message })));
+    }
+    return enviar(res, 303, '', 'text/plain', { Location: '/?ver=conocimiento&documento=1' });
+  }
+
+  if (ruta === '/documentos/borrar') {
+    const id = Number(form.get('id'));
+    if (Number.isInteger(id) && id > 0) await db.borrarDocumento(id);
+    return enviar(res, 303, '', 'text/plain', { Location: '/?ver=conocimiento' });
   }
 
   if (ruta === '/probar') {
     const pregunta = (form.get('pregunta') || '').trim().slice(0, 1000) || 'Hola, ¿qué venden?';
     const ajustes = await db.leerAjustes();
     try {
-      const r = await responder(ajustes, [{ rol: 'cliente', texto: pregunta }]);
+      const hist = [{ rol: 'cliente', texto: pregunta }];
+      const documentos = await docs.contextoPara(db, hist);
+      const r = await responder(ajustes, hist, documentos);
       const respuesta = r.derivar ? `${r.texto || ajustes.mensaje_derivar}\n\n[Aquí el asistente pasaría el chat a una persona. Motivo: ${r.motivo || 'sin motivo'}]` : r.texto;
-      return enviar(res, 200, paginaPanel(await datosPanel({ prueba: { pregunta, respuesta } })));
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, respuesta } })));
     } catch (e) {
-      return enviar(res, 200, paginaPanel(await datosPanel({ prueba: { pregunta, error: e.message } })));
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, error: e.message } })));
     }
   }
 
@@ -176,9 +268,9 @@ async function manejar(req, res) {
     const ajustes = await db.leerAjustes();
     try {
       const modelos = await listarModelos(ajustes);
-      return enviar(res, 200, paginaPanel(await datosPanel({ modelos })));
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'ajustes', modelos })));
     } catch (e) {
-      return enviar(res, 200, paginaPanel(await datosPanel({ errorModelos: e.message })));
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'ajustes', errorModelos: e.message })));
     }
   }
 
@@ -186,12 +278,14 @@ async function manejar(req, res) {
     const jid = form.get('jid') || '';
     const estado = form.get('estado') === 'humano' ? 'humano' : 'bot';
     if (jid) await db.cambiarEstado(jid, estado);
-    return enviar(res, 303, '', 'text/plain', { Location: '/#chats' });
+    return enviar(res, 303, '', 'text/plain', { Location: '/' });
   }
 
   if (ruta === '/desconectar') {
     try {
       await evo.cerrarSesion();
+      qrActual = null;
+      ultimoConnect = 0;
     } catch (e) {
       return enviar(res, 200, paginaMensaje('No se pudo desconectar', e.message));
     }
