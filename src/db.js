@@ -60,6 +60,9 @@ export async function prepararBase() {
       importado boolean NOT NULL DEFAULT false,
       actualizado timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS objetivo text NOT NULL DEFAULT '';
+    ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS estilo text NOT NULL DEFAULT '';
+    ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS genero text NOT NULL DEFAULT '';
     CREATE TABLE IF NOT EXISTS asistente.alias (
       lid text PRIMARY KEY,
       telefono text NOT NULL
@@ -171,9 +174,9 @@ export const AJUSTES_POR_DEFECTO = {
   informacion: '',
   horario: '',
   bot_activo: 'si',
-  proveedor: 'gemini',
-  ia_url: 'https://generativelanguage.googleapis.com/v1beta/openai',
-  ia_modelo: 'gemini-3.8-flash',
+  proveedor: 'agy',
+  ia_url: 'agy',
+  ia_modelo: 'gemini-4-carbon-high',
   ia_clave: '',
   mensaje_derivar: 'Te paso con una persona de nuestro equipo. En breve te atienden.',
   minutos_pausa: '30',
@@ -277,8 +280,8 @@ export async function unirAlias(lid, telefono) {
     }
     await client.query('UPDATE asistente.mensajes SET jid = $2 WHERE jid = $1', [lid, telefono]);
     await client.query(
-      `INSERT INTO asistente.contactos (jid, relacion, relacion_fija, resumen, resumido_hasta, importado)
-         SELECT $2, relacion, relacion_fija, resumen, resumido_hasta, importado FROM asistente.contactos WHERE jid = $1
+      `INSERT INTO asistente.contactos (jid, relacion, relacion_fija, resumen, resumido_hasta, importado, objetivo, estilo, genero)
+         SELECT $2, relacion, relacion_fija, resumen, resumido_hasta, importado, objetivo, estilo, genero FROM asistente.contactos WHERE jid = $1
        ON CONFLICT (jid) DO UPDATE SET
          relacion = CASE WHEN asistente.contactos.relacion_fija THEN asistente.contactos.relacion
                          WHEN EXCLUDED.relacion_fija THEN EXCLUDED.relacion
@@ -287,6 +290,9 @@ export async function unirAlias(lid, telefono) {
          relacion_fija = asistente.contactos.relacion_fija OR EXCLUDED.relacion_fija,
          resumen = CASE WHEN asistente.contactos.resumen = '' THEN EXCLUDED.resumen ELSE asistente.contactos.resumen END,
          resumido_hasta = LEAST(asistente.contactos.resumido_hasta, EXCLUDED.resumido_hasta),
+         objetivo = CASE WHEN asistente.contactos.objetivo = '' THEN EXCLUDED.objetivo ELSE asistente.contactos.objetivo END,
+         estilo = CASE WHEN asistente.contactos.estilo = '' THEN EXCLUDED.estilo ELSE asistente.contactos.estilo END,
+         genero = CASE WHEN asistente.contactos.genero = '' THEN EXCLUDED.genero ELSE asistente.contactos.genero END,
          actualizado = now()`,
       [lid, telefono],
     );
@@ -357,6 +363,7 @@ export async function listarChats(limite = 100) {
   const { rows } = await pool.query(
     `SELECT c.jid, c.nombre, c.estado, c.pausado_hasta, c.actualizado,
             coalesce(k.relacion, '') AS relacion, coalesce(k.resumen, '') AS resumen,
+            coalesce(k.objetivo, '') AS objetivo, coalesce(k.estilo, '') AS estilo, coalesce(k.genero, '') AS genero,
             (SELECT texto FROM asistente.mensajes m WHERE m.jid = c.jid ORDER BY id DESC LIMIT 1) AS ultimo
        FROM asistente.chats c LEFT JOIN asistente.contactos k ON k.jid = c.jid
       ORDER BY c.actualizado DESC LIMIT $1`,
@@ -369,7 +376,7 @@ export async function listarChats(limite = 100) {
 
 export async function leerContacto(jid) {
   const { rows } = await pool.query(
-    `SELECT k.jid, c.nombre, k.relacion, k.relacion_fija, k.resumen, k.resumido_hasta, k.importado
+    `SELECT k.jid, c.nombre, k.relacion, k.relacion_fija, k.resumen, k.resumido_hasta, k.importado, k.objetivo, k.estilo, k.genero
        FROM asistente.contactos k LEFT JOIN asistente.chats c ON c.jid = k.jid WHERE k.jid = $1`,
     [jid],
   );
@@ -387,6 +394,17 @@ export async function guardarMemoria(jid, { relacion, resumen }, hastaId, import
        importado = asistente.contactos.importado OR EXCLUDED.importado,
        actualizado = now()`,
     [jid, relacion || '', resumen || '', hastaId || 0, importado],
+  );
+}
+
+export const GENEROS = { mujer: 'Mujer', hombre: 'Hombre' };
+
+// Lo que el dueño indica para un chat concreto: objetivo, cómo escribirle y género.
+export async function guardarIndicaciones(jid, { objetivo = '', estilo = '', genero = '' }) {
+  await pool.query(
+    `INSERT INTO asistente.contactos (jid, objetivo, estilo, genero) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (jid) DO UPDATE SET objetivo = EXCLUDED.objetivo, estilo = EXCLUDED.estilo, genero = EXCLUDED.genero, actualizado = now()`,
+    [jid, String(objetivo).trim().slice(0, 1500), String(estilo).trim().slice(0, 1500), genero in GENEROS ? genero : ''],
   );
 }
 

@@ -115,7 +115,7 @@ nav.vistas small{font-weight:400;color:var(--tenue)}
 .lista small{color:var(--tenue);font-size:.85rem}
 .medio{margin:0;color:var(--suave);font-size:.94rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .relacion select{width:auto;margin-top:6px;padding:4px 8px;font-size:.85rem;border:1px solid var(--linea2);border-radius:6px;background:var(--s1);color:inherit;max-width:100%}
-.medio-col{min-width:0}.recuerda{margin-top:4px;font-size:.88rem;color:var(--suave)}.recuerda summary{cursor:pointer}.recuerda p{margin:6px 0 0;white-space:pre-line}
+.medio-col{min-width:0}.recuerda{margin-top:4px;font-size:.88rem;color:var(--suave)}.recuerda summary{cursor:pointer}.recuerda p{margin:6px 0 0;white-space:pre-line}.indicaciones form{margin-top:10px;gap:10px}.indicaciones textarea{min-height:0}.indicaciones select{width:auto}
 @media(max-width:640px){.lista .medio-col{grid-column:1/-1;order:3}}
 .etiqueta{display:block;font-size:.82rem;font-weight:700;margin-bottom:2px}
 .etiqueta.bot{color:var(--marca)}.etiqueta.humano{color:var(--rojo)}.etiqueta.pausa{color:var(--aviso)}
@@ -307,9 +307,20 @@ ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando 
       const recuerda = c.resumen
         ? `<details class="recuerda"><summary>Lo que recuerda</summary><p>${esc(c.resumen)}</p></details>`
         : '';
+      const conIndicaciones = Boolean(c.objetivo || c.estilo || c.genero);
+      const generos = [['', 'Deducir por el nombre'], ['mujer', 'Mujer'], ['hombre', 'Hombre']]
+        .map(([k, v]) => `<option value="${k}"${(c.genero || '') === k ? ' selected' : ''}>${v}</option>`)
+        .join('');
+      const id = esc(c.jid);
+      const indicaciones = `<details class="recuerda indicaciones"><summary>${conIndicaciones ? 'Indicaciones para este chat (activas)' : 'Indicaciones para este chat'}</summary>
+<form method="post" action="/chat/indicaciones" class="campos"><input type="hidden" name="jid" value="${id}">
+<div class="campo"><label for="obj-${id}">Objetivo e instrucciones</label><textarea id="obj-${id}" name="objetivo" maxlength="1500" rows="3" placeholder="Ej.: Es mi pareja. Sé cariñoso, pregúntale cómo le fue y no le hables de trabajo.">${esc(c.objetivo)}</textarea></div>
+<div class="campo"><label for="est-${id}">Cómo le escribes</label><textarea id="est-${id}" name="estilo" maxlength="1500" rows="2" placeholder="Ej.: Le digo «flaca», uso muchos jaja y nunca le escribo con mayúsculas.">${esc(c.estilo)}</textarea></div>
+<div class="campo"><label for="gen-${id}">Es</label><select id="gen-${id}" name="genero">${generos}</select></div>
+<p class="acciones"><button class="sec">Guardar para este chat</button></p></form></details>`;
       return `<li><div><strong>${esc(c.nombre || 'Sin nombre')}</strong><small>${esc(numeroVisible(c.jid))}</small>
 <form method="post" action="/chat/relacion" class="relacion"><input type="hidden" name="jid" value="${esc(c.jid)}"><label class="oculto" for="rel-${esc(c.jid)}">Qué es para ti</label><select id="rel-${esc(c.jid)}" name="relacion" onchange="this.form.submit()">${relaciones}</select><noscript><button class="sec">Guardar</button></noscript></form>${unir}</div>
-<div class="medio-col"><p class="medio">${etiqueta}${esc((c.ultimo || '').slice(0, 160))}</p>${recuerda}</div>
+<div class="medio-col"><p class="medio">${etiqueta}${esc((c.ultimo || '').slice(0, 160))}</p>${recuerda}${indicaciones}</div>
 <form method="post" action="/chat/estado"><input type="hidden" name="jid" value="${esc(c.jid)}"><input type="hidden" name="estado" value="${destino}"><button class="sec">${textoBoton}</button></form></li>`;
     })
     .join('');
@@ -408,7 +419,9 @@ function vistaAjustes(d, ctx) {
 
   return `<div class="cabeza"><h1>Ajustes</h1><p>Qué IA usa el asistente y cómo atiende.</p></div>
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
-${usaAgy(a) ? bloqueCuentaGoogle(d) : ''}
+${usaAgy(a) ? bloqueCuentaGoogle(d) : `<section class="bloque campos" aria-labelledby="t-sus" style="margin-bottom:28px"><h2 id="t-sus">Usar tu suscripción de Google</h2>
+<p style="margin:0">Ahora el asistente usa <strong>${esc((d.proveedores[a.proveedor] || {}).nombre || 'otro proveedor')}</strong>, que pide clave. Con tu suscripción de Gemini no necesitas ninguna: responde, escucha las notas de voz y mira las imágenes.</p>
+<form method="post" action="/agy/usar"><p class="acciones" style="margin:0"><button>Usar mi suscripción de Google</button></p></form></section>`}
 <form method="post" action="/ajustes" class="campos"><input type="hidden" name="vista" value="ajustes"><input type="hidden" name="bot_activo_campo" value="1">
 
 <section class="bloque campos" id="ia" aria-labelledby="t-ia" style="margin-bottom:28px"><h2 id="t-ia">Inteligencia artificial</h2>
