@@ -62,3 +62,12 @@ test('parLidTelefono y destinoDe: une @lid con su número', async () => {
   assert.equal(destinoDe('58033682022546@lid'), '58033682022546@lid');
   assert.equal(destinoDe('51999@s.whatsapp.net'), '51999');
 });
+
+test('lidDeResultado: lee el lid que devuelve whatsappNumbers', async () => {
+  const { lidDeResultado } = await import('../src/bot.js');
+  assert.equal(lidDeResultado({ lid: '58033682022546@lid' }), '58033682022546@lid');
+  assert.equal(lidDeResultado({ lid: '58033682022546' }), '58033682022546@lid');
+  assert.equal(lidDeResultado({ lid: '58033682022546:12@lid' }), '58033682022546@lid');
+  assert.equal(lidDeResultado({ lid: '51999@s.whatsapp.net' }), null);
+  assert.equal(lidDeResultado({ exists: true }), null);
+});

@@ -75,3 +75,124 @@ test('resumirContacto pasa el resumen anterior y lee la respuesta', async () => 
   assert.match(recibido[1].content, /Se conocen del colegio[\s\S]*Contacto: ¿martes\?/);
   await assert.rejects(resumirContacto(completar, {}, {}, []), /No hay mensajes/);
 });
+
+test('partirMensaje y tiempoEscribiendo: mensajes cortos y escribiendo creíble', async () => {
+  const { partirMensaje, tiempoEscribiendo } = await import('../src/bot.js');
+  assert.deepEqual(partirMensaje('hola\n\nqué tal\n\n\nbien'), ['hola', 'qué tal', 'bien']);
+  assert.deepEqual(partirMensaje('a\n\nb\n\nc\n\nd'), ['a', 'b', 'c\n\nd']);
+  assert.deepEqual(partirMensaje('una sola línea\ncon salto'), ['una sola línea\ncon salto']);
+  const medio = () => 0.5;
+  assert.equal(tiempoEscribiendo('ok', medio), 2500);
+  assert.equal(tiempoEscribiendo('x'.repeat(1000), medio), 20000);
+  assert.equal(tiempoEscribiendo('x'.repeat(100), medio), 12000);
+  assert.equal(tiempoEscribiendo('x'.repeat(100), () => 0), 10200);
+});
+
+test('tiempoLectura: unos segundos antes de empezar a escribir', async () => {
+  const { tiempoLectura } = await import('../src/bot.js');
+  assert.equal(tiempoLectura('hola', () => 0), 2600);
+  assert.equal(tiempoLectura('x'.repeat(5000), () => 1), 15000);
+});
+
+test('medioATexto: nota de voz, imagen, sticker y proveedor que no escucha', async () => {
+  const { medioATexto } = await import('../src/bot.js');
+  const ajustes = { ia_clave: 'k' };
+  const descargar = async () => ({ base64: 'AAAA', mimetype: 'audio/ogg' });
+  const ia = { transcribirAudio: async () => 'hola, ¿tienen delivery?', describirImagen: async () => 'Una captura de un pago por Yape de S/ 50' };
+  assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, ajustes, ia, descargar), '(nota de voz: hola, ¿tienen delivery?)');
+  assert.equal(
+    await medioATexto({ messageType: 'imageMessage', message: { imageMessage: { caption: 'ya pagué' } } }, ajustes, ia, descargar),
+    '(envió una imagen: Una captura de un pago por Yape de S/ 50) ya pagué',
+  );
+  assert.match(await medioATexto({ messageType: 'stickerMessage', message: {} }, ajustes, ia, descargar), /^\(envió un sticker: /);
+  assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, ajustes, { ...ia, transcribirAudio: async () => null }, descargar), null);
+  assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, ajustes, { ...ia, transcribirAudio: async () => '(inaudible)' }, descargar), '(envió una nota de voz que no se entiende)');
+  assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, {}, ia, descargar), null);
+  assert.equal(await medioATexto({ messageType: 'videoMessage', message: {} }, ajustes, ia, descargar), null);
+  const falla = async () => { throw new Error('sin red'); };
+  assert.equal(await medioATexto({ messageType: 'imageMessage', message: {} }, ajustes, ia, falla), null);
+});
+
+test('modoAudio y formatoAudio: quién escucha audios y en qué formato', async () => {
+  const { modoAudio, formatoAudio } = await import('../src/ia.js');
+  assert.equal(modoAudio({ ia_url: 'https://api.anthropic.com/v1' }), null);
+  assert.equal(modoAudio({ ia_url: 'https://api.deepseek.com/v1' }), null);
+  assert.deepEqual(modoAudio({ ia_url: 'https://generativelanguage.googleapis.com/v1beta/openai' }), { tipo: 'chat' });
+  assert.equal(modoAudio({ ia_url: 'https://api.groq.com/openai/v1' }).tipo, 'transcripcion');
+  assert.equal(formatoAudio('audio/ogg'), 'ogg');
+  assert.equal(formatoAudio('audio/mpeg'), 'mp3');
+  assert.equal(formatoAudio(''), 'ogg');
+});
+
+test('aprenderEstilo: pide suficientes mensajes y devuelve la descripción', async () => {
+  const { aprenderEstilo, bloqueComoDueno } = await import('../src/memoria.js');
+  await assert.rejects(aprenderEstilo(async () => 'x', {}, ['hola']), /pocos mensajes/);
+  let visto;
+  const estilo = await aprenderEstilo(async (a, m) => { visto = m; return '"Escribes corto."'; }, {}, Array.from({ length: 12 }, (_, i) => `msg ${i}`));
+  assert.equal(estilo, 'Escribes corto.');
+  assert.match(visto[1].content, /- msg 11/);
+  const bloque = bloqueComoDueno({ como_dueno: 'si', nombre_dueno: 'Kenneth' });
+  assert.match(bloque, /No inventes nada sobre Kenneth/);
+  assert.match(bloque, /muletilla/);
+});
+
+test('ajustesMedios: con clave de Gemini aparte, los audios van a Gemini y lo demás no cambia', async () => {
+  const { ajustesMedios, modoAudio, URL_GEMINI } = await import('../src/ia.js');
+  const claude = { ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-x', ia_clave: 'k-claude' };
+  assert.equal(ajustesMedios(claude), claude);
+  assert.equal(ajustesMedios({ ...claude, audio_clave: '   ' }).ia_clave, 'k-claude');
+  const a = ajustesMedios({ ...claude, audio_clave: ' k-gem ', audio_modelo: '' });
+  assert.equal(a.ia_url, URL_GEMINI);
+  assert.equal(a.ia_clave, 'k-gem');
+  assert.equal(a.ia_modelo, 'gemini-2.5-flash');
+  assert.deepEqual(modoAudio(a), { tipo: 'chat' });
+  assert.equal(ajustesMedios({ ...claude, audio_clave: 'k', audio_modelo: 'gemini-otro' }).ia_modelo, 'gemini-otro');
+});
+
+test('transcribirAudio: con Claude y clave de Gemini, llama a Gemini con input_audio', async () => {
+  const { transcribirAudio, URL_GEMINI } = await import('../src/ia.js');
+  const original = globalThis.fetch;
+  const llamadas = [];
+  globalThis.fetch = async (url, op) => {
+    llamadas.push({ url, op });
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'hola, quiero dos' } }] }), { status: 200 });
+  };
+  try {
+    const sinClave = await transcribirAudio({ ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'c', ia_clave: 'k' }, { base64: 'AAA', mimetype: 'audio/ogg' });
+    assert.equal(sinClave, null);
+    assert.equal(llamadas.length, 0);
+    const t = await transcribirAudio({ ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'c', ia_clave: 'k', audio_clave: 'g' }, { base64: 'AAA', mimetype: 'audio/ogg; codecs=opus' });
+    assert.equal(t, 'hola, quiero dos');
+    assert.equal(llamadas.length, 1);
+    assert.equal(llamadas[0].url, `${URL_GEMINI}/chat/completions`);
+    assert.equal(llamadas[0].op.headers.Authorization, 'Bearer g');
+    const cuerpo = JSON.parse(llamadas[0].op.body);
+    assert.equal(cuerpo.model, 'gemini-2.5-flash');
+    assert.equal(cuerpo.messages[0].content[1].type, 'input_audio');
+    assert.equal(cuerpo.messages[0].content[1].input_audio.format, 'ogg');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('describirImagen: con clave de Gemini, la imagen la mira Gemini; sin ella, la IA principal', async () => {
+  const { describirImagen, URL_GEMINI } = await import('../src/ia.js');
+  const original = globalThis.fetch;
+  const llamadas = [];
+  globalThis.fetch = async (url, op) => {
+    llamadas.push({ url, op });
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'captura de un Yape de S/ 50' } }] }), { status: 200 });
+  };
+  try {
+    const claude = { ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'c', ia_clave: 'k' };
+    assert.equal(await describirImagen({ ...claude, audio_clave: 'g' }, { base64: 'AAA', mimetype: 'image/jpeg' }), 'captura de un Yape de S/ 50');
+    assert.equal(llamadas[0].url, `${URL_GEMINI}/chat/completions`);
+    assert.equal(llamadas[0].op.headers.Authorization, 'Bearer g');
+    assert.equal(JSON.parse(llamadas[0].op.body).messages[0].content[1].type, 'image_url');
+    await describirImagen(claude, { base64: 'AAA', mimetype: 'image/jpeg' });
+    assert.equal(llamadas[1].url, 'https://api.anthropic.com/v1/chat/completions');
+    assert.equal(llamadas[1].op.headers.Authorization, 'Bearer k');
+  } finally {
+    globalThis.fetch = original;
+  }
+});

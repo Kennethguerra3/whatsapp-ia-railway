@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- Fuente de docs/portada.png. Se convierte a imagen con Edge sin ventana a 1280x640. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Geist:wght@400;600;700&display=block" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1280px;height:640px;overflow:hidden}
+  body{
+    background-color:#0a0c10;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M20 4h8v8h8v8h8v8h-8v8h-8v8h-8v-8h-8v-8H4v-8h8v-8h8z' fill='%23eef1f6' fill-opacity='.035'/%3E%3C/svg%3E");
+    font-family:Geist,system-ui,sans-serif;color:#eef1f6;position:relative;
+  }
+  .banda{position:absolute;left:0;right:0;top:0;height:12px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6'%3E%3Cpath d='M0 0h6v3H0zM12 0h6v3h-6zM6 3h6v3H6zM18 3h6v3h-6z' fill='%2325D366'/%3E%3C/svg%3E");
+    background-size:48px 12px}
+  .texto{position:absolute;left:72px;top:64px;width:660px}
+  .marca{display:flex;align-items:center;gap:10px;font-size:19px;color:#a8b0bc}
+  .marca b{color:#eef1f6;font-weight:700}
+  h1{font-family:"Archivo Black",sans-serif;font-weight:400;font-size:58px;line-height:1.02;letter-spacing:-1.5px;margin-top:28px}
+  .bajada{font-size:22px;line-height:1.45;color:#a8b0bc;margin-top:22px;max-width:620px}
+  .lista{margin-top:24px;display:flex;flex-direction:column;gap:10px;font-size:20px;color:#eef1f6}
+  .lista span{display:flex;align-items:center;gap:12px}
+  .lista i{width:10px;height:10px;background:#25D366;display:inline-block}
+  .gratis{position:absolute;left:72px;bottom:44px;font-size:18px;color:#7b8393}
+  .gratis b{color:#25D366;font-weight:700}
+
+  .tel{position:absolute;right:76px;top:56px;width:380px;height:540px;border-radius:36px;background:#14171d;border:1px solid #2a2f3a;padding:14px}
+  .pantalla{width:100%;height:100%;border-radius:26px;background:#0f1216;overflow:hidden;display:flex;flex-direction:column}
+  .cab{background:#1a1e26;padding:16px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #1f242e}
+  .ava{width:40px;height:40px;border-radius:50%;background:#128C7E;display:grid;place-items:center;font-weight:700;font-size:17px;color:#eef1f6}
+  .cab b{display:block;font-size:17px}
+  .cab small{font-size:13px;color:#25D366}
+  .chat{flex:1;padding:18px 16px;display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.35}
+  .c,.a{max-width:82%;padding:10px 13px;border-radius:14px}
+  .c{align-self:flex-start;background:#232833;border-top-left-radius:4px}
+  .a{align-self:flex-end;background:#0e5a4f;border-top-right-radius:4px}
+  .h{display:block;font-size:11px;color:#a8b0bc;text-align:right;margin-top:4px}
+  .audio{display:flex;align-items:center;gap:10px}
+  .play{width:0;height:0;border-left:12px solid #eef1f6;border-top:8px solid transparent;border-bottom:8px solid transparent}
+  .onda{display:flex;align-items:center;gap:3px}
+  .onda i{width:3px;background:#a8b0bc;border-radius:2px;display:block}
+  .escr{align-self:flex-end;font-size:13px;color:#7b8393;font-style:italic}
+</style>
+</head>
+<body>
+<div class="banda"></div>
+<div class="texto">
+  <div class="marca">
+    <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M20 4h8v8h8v8h8v8h-8v8h-8v8h-8v-8h-8v-8H4v-8h8v-8h8z M21 21h6v6h-6z" fill="#25D366" fill-rule="evenodd"/></svg>
+    Patrocinado por <b>WabaOmni</b>
+  </div>
+  <h1>Tu WhatsApp responde solo, con tus datos.</h1>
+  <p class="bajada">Asistente con IA para WhatsApp y WhatsApp Business. Lo despliegas en Railway y lo vinculas con un código QR.</p>
+  <div class="lista">
+    <span><i></i>Lee tu web, tus PDF y tus catálogos</span>
+    <span><i></i>Entiende notas de voz, fotos y stickers</span>
+    <span><i></i>Si no sabe algo, te pasa el chat</span>
+  </div>
+</div>
+<p class="gratis"><b>Gratis y de código abierto.</b> Pagas solo Railway y la IA que elijas.</p>
+
+<div class="tel"><div class="pantalla">
+  <div class="cab"><div class="ava">R</div><div><b>Pollería Doña Rosa</b><small>en línea</small></div></div>
+  <div class="chat">
+    <div class="c"><div class="audio"><div class="play"></div><div class="onda">
+      <i style="height:8px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:26px"></i><i style="height:14px"></i><i style="height:9px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:11px"></i><i style="height:17px"></i><i style="height:7px"></i><i style="height:15px"></i><i style="height:21px"></i><i style="height:10px"></i>
+    </div><span style="font-size:13px;color:#a8b0bc">0:07</span></div><span class="h">19:42</span></div>
+    <div class="a">Sí, llevamos a Surco por S/ 7. Llega en unos 40 minutos. ¿Qué te gustaría pedir?<span class="h">19:42</span></div>
+    <div class="c">Un pollo entero 🍗<span class="h">19:43</span></div>
+    <div class="a">Perfecto: S/ 60 más S/ 7 de delivery. ¿Pagas con Yape?<span class="h">19:43</span></div>
+    <div class="escr">escribiendo…</div>
+  </div>
+</div></div>
+</body>
+</html>

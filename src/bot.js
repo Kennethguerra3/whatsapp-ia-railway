@@ -8,9 +8,9 @@
 // - Varios mensajes seguidos del cliente se responden juntos (espera corta).
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { responder, completar } from './ia.js';
+import { responder, completar, describirImagen, transcribirAudio } from './ia.js';
 import { contextoPara } from './documentos.js';
-import { resumirContacto, CADA_N_MENSAJES } from './memoria.js';
+import { resumirContacto, CADA_N_MENSAJES, aprenderEstilo, MIN_MENSAJES_ESTILO } from './memoria.js';
 
 const ESPERA_MS = Number(process.env.BOT_ESPERA_MS || 1500);
 const MENSAJES_DE_CONTEXTO = Number(process.env.BOT_MENSAJES_CONTEXTO || 40);
@@ -18,8 +18,17 @@ const MENSAJES_DE_CONTEXTO = Number(process.env.BOT_MENSAJES_CONTEXTO || 40);
 // después de que escribe el cliente. Eso sale "desde tu celular", pero no es
 // una respuesta tuya: no debe pausar al asistente.
 const VENTANA_AUTOMATICA_MS = Number(process.env.BOT_VENTANA_AUTOMATICA_MS || 12000);
+// Un mensaje que llega con más de 3 minutos de atraso (WhatsApp sincronizando el
+// historial al reconectar) no es una respuesta tuya de ahora: no pausa ni se contesta.
+const ATRASO_MAXIMO_S = Number(process.env.BOT_ATRASO_MAXIMO_S || 180);
 const temporizadores = new Map();
 const ocupados = new Set();
+// Textos que el asistente está enviando en cada chat. Si el eco de un envío llega
+// sin el id esperado, se reconoce por el texto y no se toma como respuesta tuya.
+const enviando = new Map();
+// Último mensaje recibido de cada chat, para marcarlo como leído.
+const ultimaClave = new Map();
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function textoDelMensaje(m = {}) {
   return (
@@ -70,6 +79,7 @@ export function parLidTelefono(key = {}) {
 }
 
 const aliasConocidos = new Map();
+const revisados = new Set();
 
 // Teléfono del chat si se conoce; si no, el @lid tal cual.
 async function jidCanonico(key) {
@@ -91,7 +101,105 @@ async function jidCanonico(key) {
       jid = tel;
     }
   }
+  // Un chat que no habíamos visto en esta ejecución: buscar el @lid de los números pendientes.
+  if (!revisados.has(jid)) {
+    revisados.add(jid);
+    setTimeout(buscarLids, 1500);
+  }
   return jid;
+}
+
+// El @lid de un número no siempre llega en los mensajes: se le pregunta a WhatsApp
+// (vía Evolution) por los chats con número que aún no tienen su @lid y se unen.
+export function lidDeResultado(r = {}) {
+  const lid = typeof r.lid === 'string' ? r.lid.replace(/:\d+(?=@)/, '') : '';
+  if (!lid) return null;
+  return lid.includes('@') ? (lid.endsWith('@lid') ? lid : null) : `${lid.replace(/\D/g, '')}@lid`;
+}
+
+let buscando = null;
+let pendienteBuscar = false;
+export function buscarLids() {
+  if (buscando) {
+    pendienteBuscar = true;
+    return buscando;
+  }
+  buscando = (async () => {
+    const telefonos = await db.telefonosSinLid();
+    if (!telefonos.length) return { consultados: 0, unidos: 0 };
+    const resultados = await evo.consultarNumeros(telefonos.map((t) => t.split('@')[0]));
+    let conLid = 0;
+    let unidos = 0;
+    for (const r of resultados) {
+      const lid = lidDeResultado(r);
+      const tel = telefonos.find((t) => t.split('@')[0] === String(r.number || '').replace(/\D/g, '') || t === r.jid);
+      if (!lid || !tel) continue;
+      conLid++;
+      const u = await db.unirAlias(lid, tel);
+      aliasConocidos.set(lid, tel);
+      if (u.unido) unidos++;
+    }
+    console.log(`Búsqueda de @lid: ${telefonos.length} números consultados, ${conLid} con @lid, ${unidos} chats unidos`);
+    return { consultados: telefonos.length, unidos };
+  })()
+    .catch((e) => {
+      console.error('No se pudo consultar el @lid de los números:', e.message);
+      return { error: e.message };
+    })
+    .finally(() => {
+      buscando = null;
+      if (pendienteBuscar) {
+        pendienteBuscar = false;
+        setTimeout(buscarLids, 2000);
+      }
+    });
+  return buscando;
+}
+
+// Una respuesta larga sale como varios mensajes, uno por párrafo (como escribe una persona).
+export function partirMensaje(texto, max = 3) {
+  const partes = String(texto || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  if (partes.length <= max) return partes;
+  return [...partes.slice(0, max - 1), partes.slice(max - 1).join('\n\n')];
+}
+
+// "Escribiendo…" proporcional al largo, como alguien que escribe en el celular,
+// con algo de variación para que no se note un patrón.
+export function tiempoEscribiendo(texto, azar = Math.random) {
+  const porCaracter = Number(process.env.BOT_MS_POR_CARACTER || 120);
+  const base = Math.min(20000, Math.max(2500, String(texto || '').length * porCaracter));
+  return Math.round(base * (0.85 + 0.3 * azar()));
+}
+
+// Lo que tarda una persona en ver el mensaje y leerlo antes de empezar a escribir.
+export function tiempoLectura(texto, azar = Math.random) {
+  return Math.round(Math.min(15000, 2500 + 3500 * azar() + 25 * String(texto || '').length));
+}
+
+// Notas de voz, imágenes y stickers que la IA puede pasar a texto.
+const MEDIOS_ENTENDIBLES = { audioMessage: 'audio', imageMessage: 'imagen', stickerMessage: 'imagen' };
+
+// Devuelve el mensaje como texto ("(nota de voz: …)", "(envió una imagen: …)") o null.
+export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio }, descargar = evo.descargarMedio) {
+  const clase = MEDIOS_ENTENDIBLES[datos.messageType];
+  if (!clase || !ajustes.ia_clave) return null;
+  try {
+    const medio = await descargar(datos);
+    if (!medio) return null;
+    if (clase === 'audio') {
+      const t = await ia.transcribirAudio(ajustes, medio);
+      if (t === null) return null; // la IA configurada no escucha audios
+      return t && t !== '(inaudible)' ? `(nota de voz: ${t.slice(0, 3000)})` : '(envió una nota de voz que no se entiende)';
+    }
+    const d = await ia.describirImagen(ajustes, medio);
+    if (!d) return null;
+    const leyenda = textoDelMensaje(datos.message);
+    const que = datos.messageType === 'stickerMessage' ? 'un sticker' : 'una imagen';
+    return `(envió ${que}: ${d.slice(0, 1000)})${leyenda ? ` ${leyenda}` : ''}`;
+  } catch (e) {
+    console.error(`No se pudo entender ${clase === 'audio' ? 'una nota de voz' : 'una imagen'}: ${e.message}`);
+    return null;
+  }
 }
 
 // Destino para Evolution: el número a secas, o el @lid completo (Evolution lo acepta así).
@@ -110,8 +218,15 @@ export async function procesarEvento(evento) {
   const key = datos.key || {};
   if (esChatIgnorable(jidDelChat(key))) return { ignorado: 'chat' };
   const jid = await jidCanonico(key);
+  const ts = Number(datos.messageTimestamp) || 0;
+  const atrasado = ts > 0 && Date.now() / 1000 - ts > ATRASO_MAXIMO_S;
+  if (key.fromMe && atrasado) return { ignorado: 'antiguo' };
 
   let texto = textoDelMensaje(datos.message);
+  if (!key.fromMe && !atrasado && MEDIOS_ENTENDIBLES[datos.messageType]) {
+    const delMedio = await medioATexto(datos, await db.leerAjustes());
+    if (delMedio) texto = delMedio;
+  }
   if (!texto) {
     const desc = DESCRIPCION_TIPO[datos.messageType];
     if (!desc) return { ignorado: 'tipo' };
@@ -122,6 +237,7 @@ export async function procesarEvento(evento) {
     // Damos un momento para que el envío del bot quede registrado antes de decidir.
     await new Promise((r) => setTimeout(r, Number(process.env.BOT_ESPERA_PROPIO_MS || 2500)));
     if (await db.fueEnviadoPorBot(key.id)) return { ignorado: 'propio' };
+    if (enviando.get(jid)?.has(texto) || (await esEcoDelBot(jid, texto))) return { ignorado: 'propio' };
     const ajustes = await db.leerAjustes();
     await db.tocarChat(jid, null);
     const previo = (await db.historial(jid, 1))[0];
@@ -131,15 +247,25 @@ export async function procesarEvento(evento) {
     }
     await db.guardarMensaje(jid, 'dueño', texto);
     await db.pausarChat(jid, Number(ajustes.minutos_pausa) || 30);
+    console.log(`Chat ${jid.split('@')[0].slice(-4)} en pausa: escribiste tú desde el celular (${datos.messageType || 'texto'}).`);
     recordar(jid);
+    llenarEstilo(ajustes);
     return { pausado: jid };
   }
 
   await db.tocarChat(jid, datos.pushName || null);
   await db.guardarMensaje(jid, 'cliente', texto);
+  if (atrasado) return { ignorado: 'antiguo' }; // se guarda, pero no se contesta tarde
+  ultimaClave.set(jid, key);
   programarRespuesta(jid);
   recordar(jid);
   return { programado: jid };
+}
+
+// El eco de un mensaje que el asistente acaba de enviar (por si llega sin el id esperado).
+async function esEcoDelBot(jid, texto) {
+  const recientes = await db.historial(jid, 6);
+  return recientes.some((m) => m.rol === 'bot' && m.texto === texto && Date.now() - new Date(m.creado).getTime() < 180000);
 }
 
 export function esRespuestaAutomatica(previo, ahora = Date.now()) {
@@ -170,10 +296,28 @@ export async function responderChat(jid) {
     if (!chat || chat.estado !== 'bot') return { estado: 'chat-con-humano' };
     if (chat.pausado_hasta && new Date(chat.pausado_hasta) > new Date()) return { estado: 'pausado' };
 
-    const inicio = Date.now();
-    const hist = await db.historial(jid, MENSAJES_DE_CONTEXTO);
-    const ultimo = [...hist].reverse().find((m) => m.rol !== 'automático');
+    let hist = await db.historial(jid, MENSAJES_DE_CONTEXTO);
+    let ultimo = [...hist].reverse().find((m) => m.rol !== 'automático');
     if (!ultimo || ultimo.rol !== 'cliente') return { estado: 'nada-que-responder' };
+
+    // Ritmo de una persona: ve el mensaje, lo lee, lo marca como leído y recién escribe.
+    const natural = ajustes.ritmo !== 'rapido';
+    if (natural) {
+      await esperar(tiempoLectura(ultimo.texto));
+      const ahora = await db.leerChat(jid);
+      if (!ahora || ahora.estado !== 'bot') return { estado: 'chat-con-humano' };
+      if (ahora.pausado_hasta && new Date(ahora.pausado_hasta) > new Date()) return { estado: 'pausado' };
+      hist = await db.historial(jid, MENSAJES_DE_CONTEXTO);
+      const nuevo = [...hist].reverse().find((m) => m.rol !== 'automático');
+      // Si mientras "leía" escribió otra cosa (o respondiste tú), se vuelve a empezar con todo junto.
+      if (!nuevo || nuevo.id !== ultimo.id) {
+        if (nuevo?.rol === 'cliente') programarRespuesta(jid);
+        return { estado: 'llego-otro-mensaje' };
+      }
+      evo.marcarLeido(ultimaClave.get(jid)).catch(() => {});
+    }
+
+    const inicio = Date.now();
 
     const [documentos, contacto, ejemplos] = await Promise.all([
       contextoPara(db, hist).catch((e) => {
@@ -192,15 +336,48 @@ export async function responderChat(jid) {
       console.log(`Chat ${jid} derivado a una persona: ${r.motivo || '(sin motivo)'}`);
     }
     if (!texto) return { estado: 'sin-texto' };
-    const id = await evo.enviarTexto(destinoDe(jid), texto);
-    await db.marcarEnviado(id);
-    await db.guardarMensaje(jid, 'bot', texto);
+    const partes = partirMensaje(texto);
+    if (!enviando.has(jid)) enviando.set(jid, new Set());
+    const enCurso = enviando.get(jid);
+    for (const [i, parte] of partes.entries()) {
+      if (natural && i > 0) await esperar(800 + Math.random() * 1500);
+      enCurso.add(parte);
+      setTimeout(() => {
+        enCurso.delete(parte);
+        if (!enCurso.size && enviando.get(jid) === enCurso) enviando.delete(jid);
+      }, 180000);
+      const id = await evo.enviarTexto(destinoDe(jid), parte, natural ? tiempoEscribiendo(parte) : undefined);
+      await db.marcarEnviado(id);
+      await db.guardarMensaje(jid, 'bot', parte);
+    }
     console.log(`Respondido ${jid.split('@')[0].slice(-4)} en ${Date.now() - inicio} ms (IA ${msIA} ms)`);
     recordar(jid);
     return { estado: r.derivar ? 'derivado' : 'respondido', texto };
   } finally {
     ocupados.delete(jid);
   }
+}
+
+// ---------- Estilo del dueño ----------
+// Si "Cómo escribes" está vacío y el modo "como tú" está activo, se llena solo
+// cuando ya hay suficientes mensajes del dueño. Como mucho un intento cada 6 horas.
+let ultimoIntentoEstilo = 0;
+export function llenarEstilo(ajustes) {
+  if (ajustes.como_dueno !== 'si' || !ajustes.ia_clave || (ajustes.estilo_dueno || '').trim()) return;
+  if (Date.now() - ultimoIntentoEstilo < 6 * 3600 * 1000) return;
+  ultimoIntentoEstilo = Date.now(); // antes de esperar, para no lanzarlo dos veces a la vez
+  (async () => {
+    const ejemplos = await db.ejemplosDelDueno('', 60);
+    if (ejemplos.length < MIN_MENSAJES_ESTILO) {
+      ultimoIntentoEstilo = 0;
+      return;
+    }
+    const estilo = await aprenderEstilo(completar, ajustes, ejemplos);
+    const actual = await db.leerAjustes();
+    if ((actual.estilo_dueno || '').trim()) return;
+    await db.guardarAjustes({ estilo_dueno: estilo });
+    console.log('"Cómo escribes" se llenó solo con tus mensajes.');
+  })().catch((e) => console.error('No se pudo aprender tu forma de escribir:', e.message));
 }
 
 // ---------- Memoria por contacto ----------

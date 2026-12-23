@@ -2,11 +2,13 @@
 
 ![Tu WhatsApp responde solo, con tus datos](https://raw.githubusercontent.com/Kennethguerra3/whatsapp-ia-railway/main/docs/portada.png)
 
-Asistente de WhatsApp con inteligencia artificial, en español, que atiende a los clientes de tu negocio las 24 horas. **Funciona con WhatsApp y con WhatsApp Business**: lo vinculas con un código QR, sin trámites con Meta ni costo por mensaje. Responde con lo que dicen tu web y tus documentos, no inventa precios y te pasa el chat cuando hace falta una persona.
+Asistente de WhatsApp con inteligencia artificial, en español, que atiende a los clientes de tu negocio las 24 horas. **Funciona con WhatsApp y con WhatsApp Business**: lo vinculas con un código QR, sin trámites con Meta ni costo por mensaje. Responde con lo que dicen tu web y tus documentos, entiende notas de voz y fotos, no inventa precios y te pasa el chat cuando hace falta una persona.
+
+**Gratis y de código abierto**, gracias al patrocinio de [WabaOmni](https://wabaomni.com/?utm_source=railway&utm_medium=plantilla-overview&utm_campaign=asistente-whatsapp).
 
 ## About Hosting Asistente de WhatsApp con IA
 
-![Panel en español del asistente](https://raw.githubusercontent.com/Kennethguerra3/whatsapp-ia-railway/main/docs/panel.png)
+![Panel en español del asistente, con los colores de WabaOmni](https://raw.githubusercontent.com/Kennethguerra3/whatsapp-ia-railway/main/docs/panel.png)
 
 **Le enseñas en minutos:**
 
@@ -15,6 +17,8 @@ Asistente de WhatsApp con inteligencia artificial, en español, que atiende a lo
 - **Lo esencial:** precios, delivery, formas de pago y horario en un texto corto.
 
 **Usa la IA que prefieras:** Google Gemini (tiene nivel gratuito), OpenAI, Claude, DeepSeek, Groq, OpenRouter o cualquier API compatible con OpenAI.
+
+**Entiende audios, fotos y stickers:** los pasa a texto antes de responder. Puedes usar dos IA a la vez, por ejemplo Claude para responder y una clave de Gemini solo para escuchar los audios y mirar las fotos (opcional, en Ajustes).
 
 **Cómo empezar:**
 
@@ -26,7 +30,9 @@ Asistente de WhatsApp con inteligencia artificial, en español, que atiende a lo
 
 **Cómo atiende:**
 
-- Responde breve, en el idioma del cliente.
+- Responde breve, en el idioma del cliente, a ritmo de persona: marca como leído y se ve «escribiendo…» según el largo del mensaje.
+- Recuerda lo importante de cada contacto: nombre, pedidos y preferencias.
+- Puede responder como tú en un WhatsApp personal, con tu forma de escribir. No acepta planes, citas ni pagos por ti.
 - Si no sabe algo o el cliente pide una persona, avisa y deja de responder en ese chat hasta que lo devuelvas desde el panel.
 - Si respondes tú desde el celular, se calla en ese chat 30 minutos (configurable). El saludo automático de WhatsApp Business no lo apaga.
 - Junta los mensajes seguidos del cliente y responde una sola vez.
@@ -48,6 +54,7 @@ Asistente de WhatsApp con inteligencia artificial, en español, que atiende a lo
 - Evolution API v2 (imagen `evoapicloud/evolution-api`).
 - PostgreSQL y Redis de Railway.
 - Una clave de API de un proveedor de IA (Gemini tiene nivel gratuito).
+- Opcional: una segunda clave de Gemini para las notas de voz y las imágenes.
 
 ### Deployment Dependencies
 

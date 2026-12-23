@@ -3,11 +3,11 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { procesarEvento } from './bot.js';
+import { procesarEvento, buscarLids } from './bot.js';
 import { PROVEEDORES, responder, listarModelos, completar } from './ia.js';
 import { leerSitio, armarFicha, textoDePaginas } from './web.js';
 import { proponerAjustes } from './propuesta.js';
-import { RELACIONES } from './memoria.js';
+import { RELACIONES, aprenderEstilo } from './memoria.js';
 import { paginaPanel, paginaMensaje, paginaEntrar } from './panel.js';
 import * as docs from './documentos.js';
 
@@ -352,6 +352,16 @@ async function manejar(req, res) {
     }
   }
 
+  if (ruta === '/estilo') {
+    const json = (codigo, cuerpo) => enviar(res, codigo, JSON.stringify(cuerpo), 'application/json; charset=utf-8');
+    try {
+      const estilo = await aprenderEstilo(completar, await db.leerAjustes(), await db.ejemplosDelDueno('', 60));
+      return json(200, { propuesta: { estilo_dueno: estilo } });
+    } catch (e) {
+      return json(400, { error: e.message });
+    }
+  }
+
   if (ruta === '/ajustes') {
     const cambios = {};
     const largos = { nombre_dueno: 80, estilo_dueno: 2000 };
@@ -366,9 +376,14 @@ async function manejar(req, res) {
     const clave = (form.get('ia_clave') || '').trim();
     if (clave) cambios.ia_clave = clave;
     if (form.get('borrar_clave') === 'si') cambios.ia_clave = '';
+    const claveAudio = (form.get('audio_clave') || '').trim();
+    if (claveAudio) cambios.audio_clave = claveAudio.slice(0, 300);
+    if (form.get('borrar_audio_clave') === 'si') cambios.audio_clave = '';
+    if (form.has('audio_modelo')) cambios.audio_modelo = form.get('audio_modelo').trim().slice(0, 80) || 'gemini-2.5-flash';
     const p = PROVEEDORES[cambios.proveedor];
     if (p && p.url && !cambios.ia_url) cambios.ia_url = p.url;
     if (p && p.modelo && !cambios.ia_modelo) cambios.ia_modelo = p.modelo;
+    if (form.has('ritmo')) cambios.ritmo = form.get('ritmo') === 'rapido' ? 'rapido' : 'natural';
     if ('minutos_pausa' in cambios) {
       const min = Number(cambios.minutos_pausa);
       cambios.minutos_pausa = String(Number.isFinite(min) && min >= 0 && min <= 1440 ? Math.round(min) : 30);
@@ -433,6 +448,15 @@ async function manejar(req, res) {
     return enviar(res, 303, '', 'text/plain', { Location: '/' });
   }
 
+  if (ruta === '/chat/unir') {
+    const lid = form.get('lid') || '';
+    const telefono = form.get('telefono') || '';
+    if (lid.endsWith('@lid') && telefono.endsWith('@s.whatsapp.net') && (await db.existeChat(lid)) && (await db.existeChat(telefono))) {
+      await db.unirAlias(lid, telefono);
+    }
+    return enviar(res, 303, '', 'text/plain', { Location: '/' });
+  }
+
   if (ruta === '/desconectar') {
     try {
       await evo.cerrarSesion();
@@ -475,6 +499,9 @@ async function iniciar() {
   servidor.listen(PUERTO, '::', () => console.log(`Asistente escuchando en el puerto ${PUERTO}`));
   prepararEvolution();
   setInterval(() => db.limpiarViejos().catch(() => {}), 6 * 3600 * 1000);
+  // Une los chats duplicados (@lid y número) que ya estén en la base.
+  setTimeout(buscarLids, 20000);
+  setInterval(buscarLids, 30 * 60 * 1000);
 }
 
 iniciar().catch((e) => {

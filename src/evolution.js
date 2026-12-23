@@ -3,12 +3,12 @@ const BASE = (process.env.EVOLUTION_URL || 'http://localhost:8080').replace(/\/+
 const CLAVE = process.env.EVOLUTION_API_KEY || '';
 export const INSTANCIA = process.env.EVOLUTION_INSTANCE || 'negocio';
 
-async function llamar(metodo, ruta, cuerpo) {
+async function llamar(metodo, ruta, cuerpo, tiempo = 20000) {
   const res = await fetch(BASE + ruta, {
     method: metodo,
     headers: { apikey: CLAVE, 'Content-Type': 'application/json' },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(tiempo),
   });
   const texto = await res.text();
   let datos;
@@ -79,10 +79,38 @@ export async function cerrarSesion() {
   return llamar('DELETE', `/instance/logout/${INSTANCIA}`);
 }
 
-export async function enviarTexto(numero, texto) {
-  // delay: segundos que se ve "escribiendo…" antes de enviar. Corto para no hacer esperar.
-  const r = await llamar('POST', `/message/sendText/${INSTANCIA}`, { number: numero, text: texto, delay: Number(process.env.BOT_ESCRIBIENDO_MS || 400) });
+export async function enviarTexto(numero, texto, escribiendoMs) {
+  // delay: milisegundos que se ve "escribiendo…" antes de enviar.
+  const delay = Number.isFinite(escribiendoMs) ? escribiendoMs : Number(process.env.BOT_ESCRIBIENDO_MS || 400);
+  // Evolution espera el "escribiendo…" antes de responder: el tiempo límite lo incluye.
+  const r = await llamar('POST', `/message/sendText/${INSTANCIA}`, { number: numero, text: texto, delay }, delay + 25000);
   return r?.key?.id || null;
+}
+
+// Marca como leído (doble check azul) el mensaje de un contacto. WhatsApp solo lo
+// acepta con el número (@s.whatsapp.net); con un @lid no hace nada.
+export async function marcarLeido(key) {
+  if (!key?.id || !String(key.remoteJid || '').endsWith('@s.whatsapp.net')) return;
+  await llamar('POST', `/chat/markMessageAsRead/${INSTANCIA}`, {
+    readMessages: [{ id: key.id, fromMe: false, remoteJid: key.remoteJid }],
+  });
+}
+
+// Descarga el audio, la imagen o el sticker de un mensaje. Devuelve { base64, mimetype } o null.
+export async function descargarMedio(datos) {
+  const r = await llamar('POST', `/chat/getBase64FromMediaMessage/${INSTANCIA}`, { message: { key: datos.key, message: datos.message }, convertToMp4: false }, 60000);
+  const base64 = typeof r === 'string' ? r : r?.base64;
+  if (!base64) return null;
+  const tipo = datos.message || {};
+  const mimetype = r?.mimetype || tipo.audioMessage?.mimetype || tipo.imageMessage?.mimetype || tipo.stickerMessage?.mimetype || '';
+  return { base64, mimetype: String(mimetype).split(';')[0].trim() };
+}
+
+// Consulta números en WhatsApp. Cada resultado trae jid, exists y, si WhatsApp lo da, lid
+// (el identificador privado con el que ese contacto puede escribir).
+export async function consultarNumeros(numeros) {
+  const r = await llamar('POST', `/chat/whatsappNumbers/${INSTANCIA}`, { numbers: numeros });
+  return Array.isArray(r) ? r : [];
 }
 
 // Mensajes que Evolution guardó de un chat (los más recientes primero).

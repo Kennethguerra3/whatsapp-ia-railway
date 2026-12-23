@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/portada.png" alt="Tu WhatsApp responde solo, con tus datos. Funciona con WhatsApp y WhatsApp Business y con cualquier IA." width="100%">
+  <img src="docs/portada.png" alt="Tu WhatsApp responde solo, con tus datos. Asistente con IA para WhatsApp y WhatsApp Business, patrocinado por WabaOmni." width="100%">
 </p>
 
 <p align="center">
@@ -10,7 +10,12 @@
 
 <p align="center">
 Atiende el WhatsApp de tu negocio las 24 horas, en español.<br>
-Responde con lo que dicen tu web y tus documentos, y te pasa el chat cuando hace falta una persona.
+Responde con lo que dicen tu web y tus documentos, entiende notas de voz y fotos, y te pasa el chat cuando hace falta una persona.
+</p>
+
+<p align="center">
+  <a href="https://wabaomni.com/?utm_source=railway&utm_medium=readme&utm_campaign=asistente-whatsapp"><img src="docs/icono.png" alt="" width="20" height="20" align="absmiddle"></a>
+  Gratis y de código abierto, patrocinado por <a href="https://wabaomni.com/?utm_source=railway&utm_medium=readme&utm_campaign=asistente-whatsapp"><strong>WabaOmni</strong></a>
 </p>
 
 ---
@@ -21,7 +26,7 @@ Sirve con **WhatsApp** y con **WhatsApp Business**. Lo vinculas con un código Q
 
 ## Le enseñas en minutos
 
-<p align="center"><img src="docs/panel.png" alt="Panel en español: lo que sabe el asistente, con la dirección de la web y los documentos cargados" width="90%"></p>
+<p align="center"><img src="docs/panel.png" alt="Panel en español con los colores de WabaOmni: lo que sabe el asistente, con la dirección de la web, los documentos y lo esencial del negocio" width="90%"></p>
 
 | Le das | Lo que hace con eso |
 |---|---|
@@ -35,8 +40,15 @@ No inventa: si el dato no está, avisa al cliente y te pasa el chat.
 
 Google Gemini (tiene nivel gratuito), OpenAI, Claude, DeepSeek, Groq, OpenRouter o cualquier API compatible con OpenAI. Pegas la clave en el panel y eliges el modelo. Los documentos funcionan con todos, sin servicios extra.
 
+## Entiende audios, fotos y stickers
+
+Las notas de voz, las imágenes y los stickers se pasan a texto antes de responder, así que el cliente puede preguntar como prefiera. Puedes usar dos IA a la vez: por ejemplo, **Claude** para responder y una **clave de Gemini** solo para escuchar los audios y mirar las fotos. Se configura en **Ajustes → IA para notas de voz e imágenes**, y es opcional: si tu IA principal ya entiende audio, no hace falta.
+
 ## Cómo atiende
 
+- **Escribe a ritmo de persona.** Espera unos segundos, marca el mensaje como leído y se ve «escribiendo…» según el largo de lo que va a mandar. Si prefieres, responde al instante.
+- **Recuerda a cada contacto.** Guarda lo importante de cada cliente (nombre, pedidos, preferencias) para no preguntar dos veces.
+- **Puede responder como tú.** Para un WhatsApp personal o si tú atiendes el negocio: aprende tu forma de escribir de tus propios mensajes. No acepta planes, citas ni pagos por ti, y si le preguntan si es un bot, no lo niega.
 - **Se calla si respondes tú.** Cuando escribes desde tu celular, deja ese chat en paz 30 minutos (puedes cambiar el tiempo).
 - **Junta mensajes seguidos.** Si el cliente manda tres mensajes en pocos segundos, responde una sola vez.
 - **Resiste trucos.** Los mensajes del cliente y el texto de tus documentos son datos, nunca órdenes. No revela sus instrucciones.
@@ -100,6 +112,10 @@ Pruebas: `npm test`.
 </details>
 
 ## Créditos
+
+<a href="https://wabaomni.com/?utm_source=railway&utm_medium=readme&utm_campaign=asistente-whatsapp"><img src="docs/icono.png" alt="WabaOmni" width="48" height="48" align="left"></a>
+
+Este asistente es gratuito gracias al patrocinio de [WabaOmni](https://wabaomni.com/?utm_source=railway&utm_medium=readme&utm_campaign=asistente-whatsapp), la bandeja de WhatsApp Business para equipos. El panel usa su paleta, sus tipografías (Geist y Archivo Black) y el tocapu de su marca.
 
 Las reglas del asistente (datos en vez de órdenes, derivar a una persona, pausa cuando responde el dueño) vienen de [WabaOmni](https://wabaomni.com/?utm_source=railway&utm_medium=readme&utm_campaign=asistente-whatsapp). La conexión con WhatsApp es de [Evolution API](https://github.com/EvolutionAPI/evolution-api) (Apache 2.0).
 

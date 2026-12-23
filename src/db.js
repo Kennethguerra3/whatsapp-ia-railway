@@ -177,6 +177,9 @@ export const AJUSTES_POR_DEFECTO = {
   ia_clave: '',
   mensaje_derivar: 'Te paso con una persona de nuestro equipo. En breve te atienden.',
   minutos_pausa: '30',
+  ritmo: 'natural',
+  audio_clave: '',
+  audio_modelo: 'gemini-2.5-flash',
   como_dueno: 'no',
   nombre_dueno: '',
   estilo_dueno: '',
@@ -220,6 +223,23 @@ export async function telefonoDeLid(lid) {
   return rows[0]?.telefono || null;
 }
 
+// Chats con número cuyo @lid aún no se conoce.
+export async function telefonosSinLid(limite = 50) {
+  const { rows } = await pool.query(
+    `SELECT c.jid FROM asistente.chats c
+      WHERE c.jid LIKE '%@s.whatsapp.net'
+        AND NOT EXISTS (SELECT 1 FROM asistente.alias a WHERE a.telefono = c.jid)
+      ORDER BY c.actualizado DESC LIMIT $1`,
+    [limite],
+  );
+  return rows.map((r) => r.jid);
+}
+
+export async function existeChat(jid) {
+  const { rowCount } = await pool.query('SELECT 1 FROM asistente.chats WHERE jid = $1', [jid]);
+  return rowCount > 0;
+}
+
 export async function unirAlias(lid, telefono) {
   const client = await pool.connect();
   try {
@@ -249,8 +269,10 @@ export async function unirAlias(lid, telefono) {
       `INSERT INTO asistente.contactos (jid, relacion, relacion_fija, resumen, resumido_hasta, importado)
          SELECT $2, relacion, relacion_fija, resumen, resumido_hasta, importado FROM asistente.contactos WHERE jid = $1
        ON CONFLICT (jid) DO UPDATE SET
-         relacion = CASE WHEN asistente.contactos.relacion_fija OR asistente.contactos.relacion <> ''
-                         THEN asistente.contactos.relacion ELSE EXCLUDED.relacion END,
+         relacion = CASE WHEN asistente.contactos.relacion_fija THEN asistente.contactos.relacion
+                         WHEN EXCLUDED.relacion_fija THEN EXCLUDED.relacion
+                         WHEN asistente.contactos.relacion <> '' THEN asistente.contactos.relacion
+                         ELSE EXCLUDED.relacion END,
          relacion_fija = asistente.contactos.relacion_fija OR EXCLUDED.relacion_fija,
          resumen = CASE WHEN asistente.contactos.resumen = '' THEN EXCLUDED.resumen ELSE asistente.contactos.resumen END,
          resumido_hasta = LEAST(asistente.contactos.resumido_hasta, EXCLUDED.resumido_hasta),
@@ -314,7 +336,7 @@ export async function guardarMensaje(jid, rol, texto) {
 
 export async function historial(jid, limite = 20) {
   const { rows } = await pool.query(
-    `SELECT rol, texto, creado FROM asistente.mensajes WHERE jid = $1 ORDER BY id DESC LIMIT $2`,
+    `SELECT id, rol, texto, creado FROM asistente.mensajes WHERE jid = $1 ORDER BY id DESC LIMIT $2`,
     [jid, limite],
   );
   return rows.reverse();

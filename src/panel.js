@@ -24,74 +24,84 @@ const AYUDA_CLAVE = {
 const WABAOMNI = 'https://wabaomni.com/?utm_source=railway&utm_medium=plantilla&utm_campaign=asistente-whatsapp';
 
 const ESTILO = `
-:root{--tinta:#16211C;--suave:#55645D;--botella:#0E4D3C;--botella2:#0A3B2E;--hoja:#DCEBE3;--papel:#F6F8F7;--linea:#D5DED9;--ambar:#B86B00;--rojo:#B42318;--rojo-f:#FDE7E4;--miel:#F2B84B;--blanco:#FFFFFF}
+/* Paleta, letras y texturas de WabaOmni (patrocinador): superficie oscura de su app,
+   verde de marca y el tocapu como textura. */
+:root{--fondo:#0a0c10;--s1:#0f1216;--s2:#14171d;--s3:#1a1e26;--s4:#232833;--linea:#1f242e;--linea2:#2a2f3a;--tinta:#eef1f6;--suave:#a8b0bc;--tenue:#7b8393;--marca:#25D366;--marca-hi:#3adf78;--marca-deep:#128C7E;--sobre-marca:#06210f;--marca-suave:rgba(37,211,102,.1);--aviso:#f5a524;--aviso-f:rgba(245,165,36,.1);--rojo:#ef4458;--rojo-f:rgba(239,68,88,.12);--qr:#FFFFFF;
+--tocapu-fine:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M20 4h8v8h8v8h8v8h-8v8h-8v8h-8v-8h-8v-8H4v-8h8v-8h8z' fill='%23eef1f6' fill-opacity='.025'/%3E%3C/svg%3E");
+--tocapu-band:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6'%3E%3Cpath d='M0 0h6v3H0zM12 0h6v3h-6zM6 3h6v3H6zM18 3h6v3h-6z' fill='%2325D366' fill-opacity='.55'/%3E%3C/svg%3E");
+--tocapu-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M40 8h16v16h16v16h16v16H72v16H56v16H40V72H24V56H8V40h16V24h16z' fill='%23eef1f6' fill-opacity='.035'/%3E%3C/svg%3E");
+--titular:"Archivo Black","Geist",system-ui,sans-serif}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;font-family:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;color:var(--tinta);background:var(--papel)}
-a{color:var(--botella)}
-:focus-visible{outline:3px solid var(--miel);outline-offset:2px}
+html{-webkit-text-size-adjust:100%;color-scheme:dark}
+body{margin:0;font-family:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;color:var(--tinta);background:var(--fondo)}
+a{color:var(--marca)}
+:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
 .app{display:grid;grid-template-columns:minmax(300px,340px) minmax(0,1fr);min-height:100vh}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
 
-/* Columna verde: quién es, en qué estado está, a dónde ir, y la prueba */
-.riel{background:var(--botella);color:#EAF3EE;padding:26px 22px;display:flex;flex-direction:column;gap:24px}
-.marca{font-size:.9rem;opacity:.75;margin:0}
-.negocio{font-size:1.7rem;line-height:1.12;font-weight:700;margin:2px 0 0;letter-spacing:-.015em;overflow-wrap:anywhere}
-.estado{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.92rem;margin:10px 0 0}
-.punto{width:10px;height:10px;border-radius:50%;background:#8FA39A;flex:none}
-.estado.open .punto{background:#5EE0A0;box-shadow:0 0 0 4px rgba(94,224,160,.18)}
-.estado.espera .punto{background:var(--miel)}
-.estado.falla .punto{background:#FF8A7A}
+/* Riel: quién es, en qué estado está, a dónde ir, y la prueba */
+.riel{background-color:var(--s1);background-image:var(--tocapu-fine);border-right:1px solid var(--linea);color:var(--tinta);padding:26px 22px;display:flex;flex-direction:column;gap:24px}
+.marca{font-size:.9rem;color:var(--suave);margin:0}
+.patrocinio{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--tenue);font-size:.78rem;text-decoration:none}
+.logo-waba{display:inline-flex;align-items:center;gap:6px;color:var(--tinta);font-weight:700;font-size:.92rem;letter-spacing:-.01em}
+.logo-waba svg{display:block;flex:none}
+a.patrocinio:hover span{color:var(--suave)}
+.negocio{font-family:var(--titular);font-size:1.6rem;line-height:1.1;font-weight:400;margin:14px 0 0;letter-spacing:-.01em;overflow-wrap:anywhere}
+.estado{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem;margin:10px 0 0}
+.punto{width:10px;height:10px;border-radius:50%;background:var(--tenue);flex:none}
+.estado.open .punto{background:var(--marca);box-shadow:0 0 0 4px rgba(37,211,102,.18)}
+.estado.espera .punto{background:var(--aviso)}
+.estado.falla .punto{background:var(--rojo)}
 nav.vistas{display:flex;flex-direction:column;margin:0 -22px}
-nav.vistas a{color:#EAF3EE;text-decoration:none;padding:11px 22px 11px 19px;border-left:3px solid transparent;font-weight:700;display:flex;justify-content:space-between;gap:10px}
-nav.vistas a:hover{background:rgba(255,255,255,.06)}
-nav.vistas a[aria-current=page]{border-left-color:var(--miel);background:var(--botella2)}
-nav.vistas small{font-weight:400;opacity:.7}
-@media(max-width:900px){nav.vistas{flex-direction:row;overflow-x:auto;margin:0 -22px;border-top:1px solid rgba(255,255,255,.12)}nav.vistas a{border-left:0;border-bottom:3px solid transparent;white-space:nowrap;padding:12px 16px}nav.vistas a[aria-current=page]{border-bottom-color:var(--miel)}}
+nav.vistas a{color:var(--suave);text-decoration:none;padding:11px 22px 11px 19px;border-left:3px solid transparent;font-weight:600;display:flex;justify-content:space-between;gap:10px}
+nav.vistas a:hover{background:var(--s2);color:var(--tinta)}
+nav.vistas a[aria-current=page]{border-left-color:var(--marca);background:var(--s2);color:var(--tinta)}
+nav.vistas small{font-weight:400;color:var(--tenue)}
+@media(max-width:900px){nav.vistas{flex-direction:row;overflow-x:auto;margin:0 -22px;border-top:1px solid var(--linea)}nav.vistas a{border-left:0;border-bottom:3px solid transparent;white-space:nowrap;padding:12px 16px}nav.vistas a[aria-current=page]{border-bottom-color:var(--marca)}}
 
 .chat{display:flex;flex-direction:column;gap:10px}
 .chat h2{font-size:1rem;margin:0}
-.chat .nota{margin:0;font-size:.86rem;color:#C9DCD2}
+.chat .nota{margin:0;font-size:.86rem;color:var(--suave)}
 .burbujas{display:flex;flex-direction:column;gap:8px}
-.burbuja{max-width:90%;padding:9px 12px;border-radius:14px;font-size:.94rem;white-space:pre-wrap;overflow-wrap:anywhere}
-.burbuja.cliente{align-self:flex-end;background:var(--blanco);color:var(--tinta);border-bottom-right-radius:4px}
-.burbuja.bot{align-self:flex-start;background:var(--hoja);color:var(--tinta);border-bottom-left-radius:4px}
-.burbuja.fallo{align-self:flex-start;background:var(--rojo-f);color:var(--rojo);border-bottom-left-radius:4px}
+.burbuja{max-width:90%;padding:9px 12px;border-radius:12px;font-size:.94rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.burbuja.cliente{align-self:flex-end;background:var(--s4);color:var(--tinta);border-bottom-right-radius:4px}
+.burbuja.bot{align-self:flex-start;background:#0f3a28;color:var(--tinta);border-bottom-left-radius:4px}
+.burbuja.fallo{align-self:flex-start;background:var(--rojo-f);color:#ff9aa6;border-bottom-left-radius:4px}
 .escribir{display:flex;gap:8px}
-.escribir input{flex:1;min-width:0;border-radius:22px;border:0;padding:10px 15px;background:var(--blanco);font:inherit}
-.escribir button{border-radius:22px;background:var(--miel);color:var(--tinta)}
-.escribir button:hover{background:#E5A936}
+.escribir input{flex:1;min-width:0;border-radius:999px;padding:10px 15px}
+.escribir button{border-radius:999px}
 
-/* WabaOmni: la única pieza clara dentro del riel */
-.waba{background:#F3F0E6;color:var(--tinta);border-radius:12px;padding:16px 16px 14px}
+/* WabaOmni: la tarjeta del patrocinador, con la banda tocapu arriba */
+.waba{position:relative;background:var(--s2);color:var(--tinta);border:1px solid var(--linea2);border-radius:12px;padding:20px 16px 14px;overflow:hidden}
+.waba::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background-image:var(--tocapu-band)}
 .waba p{margin:0}
 .waba .titulo{font-weight:700;font-size:1rem;line-height:1.3}
-.waba ul{margin:8px 0 10px;padding-left:18px;font-size:.88rem;color:#3C4A43}
+.waba ul{margin:8px 0 10px;padding-left:18px;font-size:.88rem;color:var(--suave)}
 .waba li{margin:1px 0}
-.waba .precio{font-size:.84rem;color:var(--suave);margin-bottom:10px}
-.waba a.ir{display:inline-block;background:#128C7E;color:#fff;text-decoration:none;font-weight:700;border-radius:8px;padding:9px 14px}
-.waba a.ir:hover{background:#0E6F64}
+.waba .precio{font-size:.84rem;color:var(--tenue);margin-bottom:12px}
+.waba a.ir{display:inline-block;background:var(--marca);color:var(--sobre-marca);text-decoration:none;font-weight:700;border-radius:8px;padding:9px 14px}
+.waba a.ir:hover{background:var(--marca-hi)}
 
 /* Contenido */
 .trabajo{padding:34px clamp(18px,4vw,56px) 64px;max-width:920px;width:100%}
 .cabeza{margin-bottom:26px}
-.cabeza h1{font-size:2rem;line-height:1.15;margin:0;letter-spacing:-.02em}
-.cabeza p{margin:6px 0 0;color:var(--suave);max-width:60ch;font-size:1.02rem}
-.trabajo h2{font-size:1.25rem;margin:0 0 4px;letter-spacing:-.01em}
+.cabeza h1{font-family:var(--titular);font-weight:400;font-size:2rem;line-height:1.12;margin:0;letter-spacing:-.01em}
+.cabeza p{margin:8px 0 0;color:var(--suave);max-width:60ch;font-size:1.02rem}
+.trabajo h2{font-size:1.2rem;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
 .bajada{margin:0 0 14px;color:var(--suave);max-width:62ch}
 .bloque{margin-bottom:44px}
-.aviso{background:var(--hoja);border-radius:10px;padding:10px 14px;margin:0 0 24px;font-weight:700}
-.aviso.mal{background:var(--rojo-f);color:var(--rojo)}
+.aviso{background:var(--marca-suave);border:1px solid rgba(37,211,102,.25);border-radius:10px;padding:10px 14px;margin:0 0 24px;font-weight:600}
+.aviso.mal{background:var(--rojo-f);border-color:rgba(239,68,88,.35);color:#ff9aa6}
 
-.empezar{border-left:4px solid var(--miel);background:var(--blanco);padding:16px 20px;margin-bottom:40px}
+.empezar{border-left:3px solid var(--marca);background:var(--s2);border-radius:0 12px 12px 0;padding:16px 20px;margin-bottom:40px}
 .empezar h2{font-size:1.1rem}
 .empezar ol{margin:8px 0 0;padding-left:22px}
 .empezar li{margin:5px 0}
-.empezar li.hecho{color:var(--suave);text-decoration:line-through}
+.empezar li.hecho{color:var(--tenue);text-decoration:line-through}
 
-.vincular{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;background:var(--blanco);border:1px solid var(--linea);border-radius:14px;padding:22px;margin-bottom:44px}
+.vincular{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;background:var(--s2);border:1px solid var(--linea);border-radius:12px;padding:22px;margin-bottom:44px}
 @media(max-width:640px){.vincular{grid-template-columns:minmax(0,1fr)}}
-#qr{display:grid;place-items:center;aspect-ratio:1;background:var(--blanco);border:1px solid var(--linea);border-radius:10px;color:var(--suave);font-size:.92rem;text-align:center;padding:8px}
+#qr{display:grid;place-items:center;aspect-ratio:1;background:var(--qr);border-radius:10px;color:#3a4150;font-size:.92rem;text-align:center;padding:8px}
 #qr img{width:100%;height:auto;display:block}
 .vincular ol{margin:8px 0 0;padding-left:20px}
 .vincular li{margin:4px 0}
@@ -100,25 +110,25 @@ nav.vistas small{font-weight:400;opacity:.7}
 .lista li{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,2fr) auto;gap:6px 18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--linea)}
 @media(max-width:640px){.lista li{grid-template-columns:minmax(0,1fr) auto}.lista .medio{grid-column:1/-1;order:3}}
 .lista strong{display:block;overflow-wrap:anywhere}
-.lista small{color:var(--suave);font-size:.85rem}
+.lista small{color:var(--tenue);font-size:.85rem}
 .medio{margin:0;color:var(--suave);font-size:.94rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.relacion select{width:auto;margin-top:6px;padding:4px 8px;font-size:.85rem;border:1px solid var(--linea);border-radius:6px;background:transparent;color:inherit;max-width:100%}
+.relacion select{width:auto;margin-top:6px;padding:4px 8px;font-size:.85rem;border:1px solid var(--linea2);border-radius:6px;background:var(--s1);color:inherit;max-width:100%}
 .medio-col{min-width:0}.recuerda{margin-top:4px;font-size:.88rem;color:var(--suave)}.recuerda summary{cursor:pointer}.recuerda p{margin:6px 0 0;white-space:pre-line}
 @media(max-width:640px){.lista .medio-col{grid-column:1/-1;order:3}}
 .etiqueta{display:block;font-size:.82rem;font-weight:700;margin-bottom:2px}
-.etiqueta.bot{color:var(--botella)}.etiqueta.humano{color:var(--rojo)}.etiqueta.pausa{color:var(--ambar)}
-.vacio{background:var(--blanco);border:1px dashed #B9C6BF;border-radius:12px;padding:18px 20px;color:var(--suave);margin:0}
+.etiqueta.bot{color:var(--marca)}.etiqueta.humano{color:var(--rojo)}.etiqueta.pausa{color:var(--aviso)}
+.vacio{background:var(--s1);border:1px dashed var(--linea2);border-radius:12px;padding:18px 20px;color:var(--suave);margin:0}
 
 /* Subir documentos */
-.soltar{display:block;border:2px dashed #9DB3A8;border-radius:14px;background:var(--blanco);padding:30px 24px;text-align:center;cursor:pointer}
-.soltar:hover,.soltar.encima{border-color:var(--botella);background:#EEF5F1}
+.soltar{display:block;border:2px dashed var(--linea2);border-radius:12px;background:var(--s1);padding:30px 24px;text-align:center;cursor:pointer}
+.soltar:hover,.soltar.encima{border-color:var(--marca);background:var(--marca-suave)}
 .soltar strong{display:block;font-size:1.15rem}
 .soltar span{color:var(--suave);font-size:.92rem}
 .soltar input{position:absolute;width:1px;height:1px;opacity:0}
-#progreso{margin:12px 0 0;font-weight:700;min-height:1.5em}
+#progreso{margin:12px 0 0;font-weight:600;min-height:1.5em}
 .web{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
 .web input{flex:1 1 260px;min-width:0}
-.ficha{margin:14px 0 0;border:1px solid var(--linea);border-radius:12px;background:var(--blanco);padding:16px 18px}
+.ficha{margin:14px 0 0;border:1px solid var(--linea);border-radius:12px;background:var(--s2);padding:16px 18px}
 .ficha pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.92rem;margin:8px 0 0;max-height:420px;overflow:auto}
 .ficha p{margin:0}
 #progreso.mal{color:var(--rojo)}
@@ -126,71 +136,78 @@ nav.vistas small{font-weight:400;opacity:.7}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 form.campos{display:grid;gap:16px}
-.campo label{display:block;font-weight:700;margin-bottom:5px}
+.campo label{display:block;font-weight:600;margin-bottom:5px}
 .campo .ayuda{display:block;color:var(--suave);font-size:.88rem;margin:-2px 0 6px}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:640px){.dos{grid-template-columns:1fr}}
-input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;color:var(--tinta);padding:10px 12px;border:1px solid #B9C6BF;border-radius:8px;background:var(--blanco)}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;color:var(--tinta);padding:10px 12px;border:1px solid var(--linea2);border-radius:8px;background:var(--s1)}
+input::placeholder,textarea::placeholder{color:var(--tenue)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--marca);box-shadow:0 0 0 3px rgba(37,211,102,.22)}
 textarea{min-height:96px;resize:vertical}
 textarea.grande{min-height:220px}
-.interruptor{display:flex;gap:12px;align-items:flex-start;background:var(--blanco);border:1px solid var(--linea);border-radius:10px;padding:14px}
-.interruptor input{width:20px;height:20px;margin-top:2px;accent-color:var(--botella);flex:none}
+.interruptor{display:flex;gap:12px;align-items:flex-start;background:var(--s2);border:1px solid var(--linea);border-radius:10px;padding:14px}
+.interruptor input{width:20px;height:20px;margin-top:2px;accent-color:var(--marca);flex:none}
 .interruptor strong{display:block}
 .interruptor span{color:var(--suave);font-size:.9rem}
-.ia-estado{margin:0;font-weight:700}
-.ia-estado.falta{color:var(--rojo)}.ia-estado.lista{color:var(--botella)}
-details summary{cursor:pointer;font-weight:700;color:var(--botella)}
+.ia-estado{margin:0;font-weight:600}
+.ia-estado.falta{color:var(--rojo)}.ia-estado.lista{color:var(--marca)}
+details summary{cursor:pointer;font-weight:600;color:var(--marca)}
 details[open] summary{margin-bottom:12px}
 .modelos{font-size:.9rem;color:var(--suave)}
-.modelos code{background:var(--hoja);border-radius:4px;padding:1px 5px;color:var(--tinta)}
+.modelos code{background:var(--s3);border-radius:4px;padding:1px 5px;color:var(--tinta)}
 .error{color:var(--rojo);font-weight:700}
 
-button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;background:var(--botella);color:var(--blanco);white-space:nowrap}
-button:hover{background:var(--botella2)}
-button.sec{background:var(--blanco);color:var(--botella);border:1px solid #B9C6BF}
-button.sec:hover{background:var(--hoja)}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;background:var(--marca);color:var(--sobre-marca);white-space:nowrap}
+button:hover{background:var(--marca-hi)}
+button.sec{background:transparent;color:var(--tinta);border:1px solid var(--linea2)}
+button.sec:hover{background:var(--s3)}
 button.borrar{background:transparent;color:var(--rojo);border:1px solid transparent;padding:8px 12px}
-button.borrar:hover{border-color:var(--rojo-f);background:var(--rojo-f)}
+button.borrar:hover{border-color:rgba(239,68,88,.35);background:var(--rojo-f)}
 .acciones{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .entrar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}
-.entrar .lado{background-color:var(--botella);background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.6px);background-size:18px 18px;color:#EAF3EE;padding:40px 48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.entrar .lado{background-color:var(--s1);background-image:radial-gradient(900px 500px at 0% 100%,rgba(37,211,102,.08),transparent 60%),var(--tocapu-mark);border-right:1px solid var(--linea);color:var(--tinta);padding:40px 48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
 .entrar .muestra{max-width:360px}
 .entrar .muestra p{margin:0}
-.entrar .lema{font-size:2.1rem;line-height:1.12;font-weight:700;letter-spacing:-.015em;margin:0;max-width:15ch}
+.entrar .lema{font-family:var(--titular);font-weight:400;font-size:2.2rem;line-height:1.08;letter-spacing:-.01em;margin:0;max-width:15ch}
 .ingreso{display:flex;align-items:center;padding:40px 48px}
 .formulario-entrar{width:100%;max-width:380px}
-.formulario-entrar h1{font-size:1.7rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
+.formulario-entrar h1{font-family:var(--titular);font-weight:400;font-size:1.7rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
 .ayuda-ingreso{color:var(--suave);margin:0 0 24px;font-size:.95rem}
 .formulario-entrar .campo{margin-bottom:16px}
 .formulario-entrar button{width:100%;padding:12px 18px;margin-top:6px}
 .formulario-entrar .error{margin:0 0 16px}
-@media(max-width:760px){.entrar{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.entrar .lado{padding:24px 22px;gap:16px}.entrar .muestra{display:none}.entrar .lema{font-size:1.35rem;max-width:none}.ingreso{padding:28px 22px;align-items:flex-start}}
-.proponer{border-left:4px solid var(--miel);background:var(--blanco);border-radius:0 10px 10px 0;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+@media(max-width:760px){.entrar{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.entrar .lado{padding:24px 22px;gap:16px;border-right:0;border-bottom:1px solid var(--linea)}.entrar .muestra{display:none}.entrar .lema{font-size:1.4rem;max-width:none}.ingreso{padding:28px 22px;align-items:flex-start}}
+.proponer{border-left:3px solid var(--aviso);background:var(--s2);border-radius:0 10px 10px 0;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .proponer.sin-docs{display:none}
 .proponer p{margin:0;flex:1 1 260px}
 .proponer .estado-proponer{flex-basis:100%;font-size:.92rem;color:var(--suave)}
 .proponer .estado-proponer:empty{display:none}
 .proponer .estado-proponer.error{color:var(--rojo)}
-.propuesto{border-color:var(--miel)!important;background:#FFF8E6!important}
+.propuesto{border-color:var(--aviso)!important;background:var(--aviso-f)!important}
 .salir{margin:0}
-.salir button{background:transparent;color:#EAF3EE;border:1px solid rgba(255,255,255,.3);padding:6px 12px;font-size:.88rem;font-weight:400}
-.salir button:hover{background:var(--botella2)}
+.salir button{background:transparent;color:var(--suave);border:1px solid var(--linea2);padding:6px 12px;font-size:.88rem;font-weight:400}
+.salir button:hover{background:var(--s3);color:var(--tinta)}
 @media(prefers-reduced-motion:no-preference){.estado.open .punto{animation:latir 2.4s ease-in-out infinite}}
-@keyframes latir{50%{box-shadow:0 0 0 7px rgba(94,224,160,0)}}
+@keyframes latir{50%{box-shadow:0 0 0 7px rgba(37,211,102,0)}}
 `;
 
-const FUENTE = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap">';
+const FUENTE = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Geist:wght@400;600;700&display=swap">';
+
+// Favicon: el tocapu de WabaOmni sobre su fondo base.
+const ICONO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#0a0c10"/><path d="M20 4h8v8h8v8h8v8h-8v8h-8v8h-8v-8h-8v-8H4v-8h8v-8h8z M21 21h6v6h-6z" fill="#25D366" fill-rule="evenodd"/></svg>')}`;
+// Marca del patrocinador: el tocapu de WabaOmni y su nombre.
+const LOGO = '<span class="logo-waba"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path d="M20 4h8v8h8v8h8v8h-8v8h-8v8h-8v-8h-8v-8H4v-8h8v-8h8z M21 21h6v6h-6z" fill="#25D366" fill-rule="evenodd"/></svg>WabaOmni</span>';
 
 function documento(titulo, cuerpo) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(titulo)}</title>${FUENTE}<style>${ESTILO}</style></head><body>${cuerpo}</body></html>`;
+<title>${esc(titulo)}</title><link rel="icon" type="image/svg+xml" href="${ICONO}">${FUENTE}<style>${ESTILO}</style></head><body>${cuerpo}</body></html>`;
 }
 
 // Página de ingreso: reemplaza la ventana gris del navegador.
 export function paginaEntrar({ error = '', usuario = '' } = {}) {
   return documento('Entrar · Asistente de WhatsApp', `<div class="entrar">
 <section class="lado" aria-hidden="true">
-<p class="marca">Asistente de WhatsApp y WhatsApp Business</p>
+<div><p class="marca">Asistente de WhatsApp gratis</p><p class="patrocinio"><span>Patrocinado por</span>${LOGO}</p></div>
 <div class="muestra burbujas">
 <p class="burbuja cliente">Hola, ¿a qué hora cierran hoy?</p>
 <p class="burbuja bot">Hola, hoy atendemos hasta las 10 p. m. ¿Te ayudo con un pedido?</p>
@@ -280,11 +297,16 @@ ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando 
       const relaciones = [['', 'Sin definir'], ...Object.entries(RELACIONES)]
         .map(([k, v]) => `<option value="${k}"${(c.relacion || '') === k ? ' selected' : ''}>${v}</option>`)
         .join('');
+      // Respaldo manual: un chat con número oculto se puede unir al chat con número de la misma persona.
+      const conNumero = c.jid.endsWith('@lid') ? d.chats.filter((o) => o.jid.endsWith('@s.whatsapp.net')) : [];
+      const unir = conNumero.length
+        ? `<form method="post" action="/chat/unir" class="relacion" onsubmit="return confirm('¿Unir estos dos chats? Pasará todo al chat con número.')"><input type="hidden" name="lid" value="${esc(c.jid)}"><label class="oculto" for="unir-${esc(c.jid)}">Es la misma persona que</label><select id="unir-${esc(c.jid)}" name="telefono" required><option value="">Es el mismo chat que…</option>${conNumero.map((o) => `<option value="${esc(o.jid)}">${esc(o.nombre || 'Sin nombre')} ${esc(numeroVisible(o.jid))}</option>`).join('')}</select> <button class="sec">Unir</button></form>`
+        : '';
       const recuerda = c.resumen
         ? `<details class="recuerda"><summary>Lo que recuerda</summary><p>${esc(c.resumen)}</p></details>`
         : '';
       return `<li><div><strong>${esc(c.nombre || 'Sin nombre')}</strong><small>${esc(numeroVisible(c.jid))}</small>
-<form method="post" action="/chat/relacion" class="relacion"><input type="hidden" name="jid" value="${esc(c.jid)}"><label class="oculto" for="rel-${esc(c.jid)}">Qué es para ti</label><select id="rel-${esc(c.jid)}" name="relacion" onchange="this.form.submit()">${relaciones}</select><noscript><button class="sec">Guardar</button></noscript></form></div>
+<form method="post" action="/chat/relacion" class="relacion"><input type="hidden" name="jid" value="${esc(c.jid)}"><label class="oculto" for="rel-${esc(c.jid)}">Qué es para ti</label><select id="rel-${esc(c.jid)}" name="relacion" onchange="this.form.submit()">${relaciones}</select><noscript><button class="sec">Guardar</button></noscript></form>${unir}</div>
 <div class="medio-col"><p class="medio">${etiqueta}${esc((c.ultimo || '').slice(0, 160))}</p>${recuerda}</div>
 <form method="post" action="/chat/estado"><input type="hidden" name="jid" value="${esc(c.jid)}"><input type="hidden" name="estado" value="${destino}"><button class="sec">${textoBoton}</button></form></li>`;
     })
@@ -375,6 +397,12 @@ ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
 <p class="acciones" style="margin-top:12px"><button class="sec" formaction="/modelos">Ver los modelos de mi proveedor</button></p>
 ${modelos}
 ${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_clave" value="si"><span><strong>Borrar la clave guardada</strong><span>El asistente dejará de responder hasta que pegues otra.</span></span></label>' : ''}
+</details>
+<details${a.audio_clave ? ' open' : ''} id="audios"><summary>IA para notas de voz e imágenes (opcional)</summary>
+<p style="margin:8px 0 0;color:var(--suave);font-size:.9rem">${a.audio_clave ? 'Clave de Gemini guardada: Gemini escucha las notas de voz y mira las imágenes, y la respuesta la escribe la IA de arriba.' : 'Pega aquí una clave de Gemini (Google AI Studio) para que Gemini escuche las notas de voz y mire las imágenes, y la IA de arriba solo escriba las respuestas. Útil con Claude o DeepSeek, que no escuchan audios. Sin ella, todo lo hace la IA de arriba.'}</p>
+<div class="dos"><div class="campo"><label for="audio_clave">Clave de Gemini</label><input type="password" id="audio_clave" name="audio_clave" autocomplete="off" placeholder="${a.audio_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave de Google AI Studio'}"></div>
+<div class="campo"><label for="audio_modelo">Modelo de Gemini</label><input type="text" id="audio_modelo" name="audio_modelo" value="${esc(a.audio_modelo || 'gemini-2.5-flash')}"></div></div>
+${a.audio_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_audio_clave" value="si"><span><strong>Borrar la clave de Gemini</strong><span>Las notas de voz y las imágenes volverán a la IA de arriba.</span></span></label>' : ''}
 </details></section>
 
 <section class="bloque campos" aria-labelledby="t-neg" style="margin-bottom:28px"><h2 id="t-neg">Cómo atiende</h2>
@@ -382,6 +410,8 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 <label class="interruptor"><input type="checkbox" name="bot_activo" value="si"${a.bot_activo === 'si' ? ' checked' : ''}><span><strong>El asistente responde a los clientes</strong><span>Apágalo para que no conteste a nadie; los mensajes se siguen guardando.</span></span></label>
 <div class="dos"><div class="campo"><label for="nombre_negocio">Nombre del negocio</label><input type="text" id="nombre_negocio" name="nombre_negocio" value="${esc(a.nombre_negocio)}" maxlength="120"></div>
 <div class="campo"><label for="minutos_pausa">Minutos de pausa cuando respondes tú</label><input type="number" id="minutos_pausa" name="minutos_pausa" min="0" max="1440" value="${esc(a.minutos_pausa)}"></div></div>
+<div class="campo"><label for="ritmo">Ritmo de respuesta</label><span class="ayuda">Como una persona: espera unos segundos, marca el mensaje como leído y se ve «escribiendo…» según el largo de lo que va a mandar.</span>
+<select id="ritmo" name="ritmo"><option value="natural"${a.ritmo !== 'rapido' ? ' selected' : ''}>Como una persona (recomendado)</option><option value="rapido"${a.ritmo === 'rapido' ? ' selected' : ''}>Al instante</option></select></div>
 <div class="campo"><label for="instrucciones">Instrucciones</label><span class="ayuda">El tono, qué puede hacer y cuándo pasarte el chat.</span>
 <textarea id="instrucciones" name="instrucciones" maxlength="4000">${esc(a.instrucciones)}</textarea></div>
 <div class="campo"><label for="mensaje_derivar">Mensaje cuando el chat pasa a una persona</label><textarea id="mensaje_derivar" name="mensaje_derivar" maxlength="500">${esc(a.mensaje_derivar)}</textarea></div>
@@ -391,7 +421,9 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 <p class="bajada" style="margin:0">Para tu WhatsApp personal o si tú mismo atiendes el negocio. El asistente escribe en tu nombre, imitando los mensajes que mandas desde el celular, y con familiares y amigos habla como hablarías tú.</p>
 <label class="interruptor"><input type="checkbox" name="como_dueno" value="si"${a.como_dueno === 'si' ? ' checked' : ''}><span><strong>Responder con mi forma de escribir</strong><span>No acepta planes, citas ni pagos por ti: te pasa el chat. Si alguien le pregunta si es un bot, no lo niega.</span></span></label>
 <div class="campo"><label for="nombre_dueno">Tu nombre</label><input type="text" id="nombre_dueno" name="nombre_dueno" maxlength="80" value="${esc(a.nombre_dueno)}" placeholder="Kenneth"></div>
-<div class="campo"><label for="estilo_dueno">Cómo escribes</label><span class="ayuda">Opcional. Aprende solo de lo que escribes desde el celular; aquí puedes agregar lo que debe saber.</span>
+<div class="proponer"><p><strong>Se llena solo</strong> con lo que escribes desde el celular cuando el campo está vacío. También puedes pedirlo ahora y revisarlo antes de guardar.</p>
+<button type="button" class="sec boton-proponer" data-ruta="/estilo" data-leyendo="La IA está leyendo tus mensajes. Puede tardar unos segundos…">Aprender de mis mensajes</button><p class="estado-proponer" role="status" aria-live="polite"></p></div>
+<div class="campo"><label for="estilo_dueno">Cómo escribes</label><span class="ayuda">Lo usa junto con tus mensajes reales. Corrígelo si algo no se parece a ti.</span>
 <textarea id="estilo_dueno" name="estilo_dueno" maxlength="2000" placeholder="Escribo corto, sin mayúsculas, tuteo a todos. Uso «jaja» y pocos emojis. A mi mamá le digo «ma».">${esc(a.estilo_dueno)}</textarea></div>
 </section>
 <p class="acciones"><button>Guardar cambios</button></p>
@@ -425,14 +457,14 @@ zona.addEventListener('drop',e=>subir([...e.dataTransfer.files]));`;
 const SCRIPT_PROPONER = `async function proponer(b){
   const caja=b.closest('.proponer'),est=caja.querySelector('.estado-proponer');
   caja.classList.remove('sin-docs');b.disabled=true;est.className='estado-proponer';
-  est.textContent='La IA está leyendo tus documentos. Puede tardar unos segundos…';
+  est.textContent=b.dataset.leyendo||'La IA está leyendo tus documentos. Puede tardar unos segundos…';
   try{
-    const r=await fetch('/proponer',{method:'POST',credentials:'same-origin'});
+    const r=await fetch(b.dataset.ruta||'/proponer',{method:'POST',credentials:'same-origin'});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'No se pudo armar la propuesta');
     let n=0;
     for(const[k,v]of Object.entries(d.propuesta||{})){const c=document.getElementById(k);if(c&&c.form===b.form){c.value=v;c.classList.add('propuesto');n++;}}
-    est.textContent=n?'Listo: llené '+n+' campo'+(n===1?'':'s')+' (marcados en amarillo). Revísalos y pulsa Guardar cambios. Si no te convencen, recarga la página sin guardar.':'La IA no encontró datos para estos campos en tus documentos.';
+    est.textContent=n?'Listo: llené '+n+' campo'+(n===1?'':'s')+' (marcados en amarillo). Revísalos y pulsa Guardar cambios. Si no te convencen, recarga la página sin guardar.':(b.dataset.ruta?'La IA no devolvió nada para este campo.':'La IA no encontró datos para estos campos en tus documentos.');
     const primero=b.form&&b.form.querySelector('.propuesto');if(primero)primero.focus({preventScroll:true});
   }catch(e){est.className='estado-proponer error';est.textContent=e.message;}
   b.disabled=false;
@@ -512,7 +544,7 @@ export function paginaPanel(d) {
 
   const cuerpo = `<div class="app">
 <aside class="riel">
-<div><p class="marca">Asistente de WhatsApp y WhatsApp Business</p><p class="negocio">${esc(nombre)}</p>
+<div><p class="marca">Asistente de WhatsApp gratis</p><a class="patrocinio" href="${WABAOMNI}" target="_blank" rel="noopener"><span>Patrocinado por</span>${LOGO}</a><p class="negocio">${esc(nombre)}</p>
 <p class="estado ${est.clase}" id="estado"><span class="punto"></span><span id="estado-texto">${esc(est.texto)}</span></p></div>
 <nav class="vistas" aria-label="Secciones del panel">${enlaces}</nav>
 <section class="chat" aria-labelledby="t-probar"><h2 id="t-probar">Pruébalo aquí</h2>
