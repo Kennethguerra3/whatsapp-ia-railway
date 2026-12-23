@@ -8,7 +8,7 @@
 // - Varios mensajes seguidos del cliente se responden juntos (espera corta).
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { responder, completar, describirImagen, transcribirAudio, iaConfigurada } from './ia.js';
+import { responder, completar, describirImagen, transcribirAudio, leerDocumento, iaConfigurada } from './ia.js';
 import { contextoPara } from './documentos.js';
 import { resumirContacto, CADA_N_MENSAJES, aprenderEstilo, MIN_MENSAJES_ESTILO } from './memoria.js';
 
@@ -37,6 +37,7 @@ export function textoDelMensaje(m = {}) {
     m.imageMessage?.caption ||
     m.videoMessage?.caption ||
     m.documentMessage?.caption ||
+    m.documentWithCaptionMessage?.message?.documentMessage?.caption ||
     m.buttonsResponseMessage?.selectedDisplayText ||
     m.listResponseMessage?.title ||
     ''
@@ -48,6 +49,7 @@ const DESCRIPCION_TIPO = {
   imageMessage: 'una imagen',
   videoMessage: 'un video',
   documentMessage: 'un documento',
+  documentWithCaptionMessage: 'un documento',
   stickerMessage: 'un sticker',
   locationMessage: 'una ubicación',
   contactMessage: 'un contacto',
@@ -179,11 +181,23 @@ export function tiempoLectura(texto, azar = Math.random) {
   return Math.round(Math.min(15000, 2500 + 3500 * azar() + 25 * String(texto || '').length));
 }
 
-// Notas de voz, imágenes y stickers que la IA puede pasar a texto.
-const MEDIOS_ENTENDIBLES = { audioMessage: 'audio', imageMessage: 'imagen', stickerMessage: 'imagen' };
+// Notas de voz, imágenes, stickers y documentos que Gemini pasa a texto.
+const MEDIOS_ENTENDIBLES = {
+  audioMessage: 'audio',
+  imageMessage: 'imagen',
+  stickerMessage: 'imagen',
+  documentMessage: 'documento',
+  documentWithCaptionMessage: 'documento',
+};
+const NOMBRE_CLASE = { audio: 'una nota de voz', imagen: 'una imagen', documento: 'un documento' };
+
+function nombreDocumento(m = {}) {
+  const d = m.documentMessage || m.documentWithCaptionMessage?.message?.documentMessage || {};
+  return String(d.fileName || d.title || '').trim().slice(0, 120);
+}
 
 // Devuelve el mensaje como texto ("(nota de voz: …)", "(envió una imagen: …)") o null.
-export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio }, descargar = evo.descargarMedio) {
+export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio, leerDocumento }, descargar = evo.descargarMedio) {
   const clase = MEDIOS_ENTENDIBLES[datos.messageType];
   if (!clase || !iaConfigurada(ajustes)) return null;
   try {
@@ -194,13 +208,20 @@ export async function medioATexto(datos, ajustes, ia = { describirImagen, transc
       if (t === null) return null; // la IA configurada no escucha audios
       return t && t !== '(inaudible)' ? `(nota de voz: ${t.slice(0, 3000)})` : '(envió una nota de voz que no se entiende)';
     }
+    if (clase === 'documento') {
+      const nombre = nombreDocumento(datos.message);
+      const t = await ia.leerDocumento(ajustes, { ...medio, nombre });
+      if (!t) return null;
+      const leyenda = textoDelMensaje(datos.message);
+      return `(envió un documento${nombre ? ` "${nombre}"` : ''}: ${t.slice(0, 4000)})${leyenda ? ` ${leyenda}` : ''}`;
+    }
     const d = await ia.describirImagen(ajustes, medio);
     if (!d) return null;
     const leyenda = textoDelMensaje(datos.message);
     const que = datos.messageType === 'stickerMessage' ? 'un sticker' : 'una imagen';
     return `(envió ${que}: ${d.slice(0, 1000)})${leyenda ? ` ${leyenda}` : ''}`;
   } catch (e) {
-    console.error(`No se pudo entender ${clase === 'audio' ? 'una nota de voz' : 'una imagen'}: ${e.message}`);
+    console.error(`No se pudo entender ${NOMBRE_CLASE[clase]}: ${e.message}`);
     return null;
   }
 }

@@ -102,7 +102,14 @@ export async function descargarMedio(datos) {
   const base64 = typeof r === 'string' ? r : r?.base64;
   if (!base64) return null;
   const tipo = datos.message || {};
-  const mimetype = r?.mimetype || tipo.audioMessage?.mimetype || tipo.imageMessage?.mimetype || tipo.stickerMessage?.mimetype || '';
+  const mimetype =
+    r?.mimetype ||
+    tipo.audioMessage?.mimetype ||
+    tipo.imageMessage?.mimetype ||
+    tipo.stickerMessage?.mimetype ||
+    tipo.documentMessage?.mimetype ||
+    tipo.documentWithCaptionMessage?.message?.documentMessage?.mimetype ||
+    '';
   return { base64, mimetype: String(mimetype).split(';')[0].trim() };
 }
 

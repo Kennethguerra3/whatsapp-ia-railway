@@ -43,3 +43,12 @@ test('extraerEnlace: toma el enlace de Google y corrige &amp;', () => {
   assert.equal(extraerEnlace('Abre esto:\nhttps://accounts.google.com/o?a=1&amp;b=2\nY pega el código:'), 'https://accounts.google.com/o?a=1&b=2');
   assert.equal(extraerEnlace('sin enlace'), null);
 });
+
+test('mensajesATexto: un documento va a un archivo con nombre puesto por el servidor', () => {
+  const { texto, archivos } = mensajesATexto([
+    { role: 'user', content: [{ type: 'text', text: 'Lee esto' }, { type: 'file', file: { filename: '../../etc/passwd', file_data: 'data:application/pdf;base64,AAAA' } }] },
+  ]);
+  assert.equal(archivos.length, 1);
+  assert.equal(archivos[0].nombre, 'documento1.pdf');
+  assert.match(texto, /\[Documento adjunto: archivo documento1\.pdf de esta carpeta\]/);
+});

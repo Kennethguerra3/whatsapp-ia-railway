@@ -178,6 +178,8 @@ export async function responder(ajustes, historial, documentos = '', extra = {})
 
 const PROMPT_IMAGEN =
   'Un contacto envió esta imagen por WhatsApp. Describe en una o dos frases, en español, lo que muestra. Si tiene texto legible (precios, mensajes, datos), cópialo. Si es un sticker o un meme, di qué emoción transmite. Responde solo con la descripción.';
+const PROMPT_DOCUMENTO =
+  'Un contacto envió este documento por WhatsApp. Escribe en español su contenido: qué es y los datos importantes tal como aparecen (nombres, montos, fechas, números de pedido o de documento). Si es largo, resume lo principal. Responde solo con el contenido, sin comentarios.';
 const PROMPT_AUDIO =
   'Transcribe esta nota de voz de WhatsApp palabra por palabra, en el idioma en que se habla. Responde solo con la transcripción, sin comentarios. Si no se entiende nada, responde exactamente: (inaudible)';
 
@@ -234,6 +236,45 @@ async function describirCon(ajustes, medio) {
     60000,
   );
   return contenido(msg).trim();
+}
+
+// Documentos (PDF, texto, CSV o imágenes enviadas como archivo): los lee Gemini
+// (suscripción o clave) y devuelve su contenido en texto, o null si no es un tipo
+// que Gemini lea (Word, Excel…). Claude nunca recibe el archivo.
+export const TIPOS_DOCUMENTO = /^(application\/pdf|text\/|image\/)/i;
+const MAX_DOCUMENTO_B64 = 14_000_000; // unos 10 MB: Gemini acepta hasta 20 MB por pedido
+
+export function leerDocumento(principales, medio) {
+  return leerDocumentoCon(ajustesMedios(principales), medio);
+}
+
+async function leerDocumentoCon(ajustes, medio) {
+  const mime = String(medio.mimetype || '').toLowerCase();
+  if (!TIPOS_DOCUMENTO.test(mime)) return null;
+  if (String(medio.base64 || '').length > MAX_DOCUMENTO_B64) throw new Error('el documento pesa más de 10 MB');
+  if (usaAgy(ajustes)) {
+    const msg = await llamar(
+      ajustes,
+      { messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT_DOCUMENTO }, { type: 'file', file: { filename: medio.nombre || '', file_data: `data:${mime};base64,${medio.base64}` } }] }] },
+      120000,
+    );
+    return contenido(msg).trim();
+  }
+  if (!String(ajustes.ia_url || '').startsWith(URL_GEMINI)) return null;
+  // Con la clave de Gemini se usa su API propia, que recibe el archivo tal cual.
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ajustes.ia_modelo)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ajustes.ia_clave },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: PROMPT_DOCUMENTO }, { inline_data: { mime_type: mime, data: medio.base64 } }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 2000 },
+    }),
+    signal: AbortSignal.timeout(120000),
+  });
+  const texto = await res.text();
+  if (!res.ok) throw new Error(`Gemini respondió ${res.status}: ${texto.slice(0, 200)}`);
+  const partes = JSON.parse(texto).candidates?.[0]?.content?.parts || [];
+  return partes.map((p) => p.text || '').join('').trim();
 }
 
 // Devuelve la transcripción, o null si el proveedor no escucha audios.

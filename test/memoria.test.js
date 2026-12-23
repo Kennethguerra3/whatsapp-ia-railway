@@ -240,3 +240,44 @@ test('actualizarModelos: cambia el modelo apagado de Gemini por el vigente y res
   assert.equal(b.ia_modelo, 'gemini-2.5-flash-lite');
   assert.equal(b.audio_modelo, 'claude-x');
 });
+
+test('medioATexto: documentos los lee Gemini y Claude recibe el texto', async () => {
+  const { medioATexto } = await import('../src/bot.js');
+  const ajustes = { ia_clave: 'k' };
+  const descargar = async () => ({ base64: 'AAAA', mimetype: 'application/pdf' });
+  let recibido;
+  const ia = { leerDocumento: async (_a, medio) => { recibido = medio; return 'Factura F001-23 por S/ 120.00'; } };
+  assert.equal(
+    await medioATexto({ messageType: 'documentMessage', message: { documentMessage: { fileName: 'factura.pdf' } } }, ajustes, ia, descargar),
+    '(envió un documento "factura.pdf": Factura F001-23 por S/ 120.00)',
+  );
+  assert.equal(recibido.nombre, 'factura.pdf');
+  const conLeyenda = { documentWithCaptionMessage: { message: { documentMessage: { fileName: 'cv.pdf', caption: 'mi CV' } } } };
+  assert.equal(await medioATexto({ messageType: 'documentWithCaptionMessage', message: conLeyenda }, ajustes, ia, descargar), '(envió un documento "cv.pdf": Factura F001-23 por S/ 120.00) mi CV');
+  assert.equal(await medioATexto({ messageType: 'documentMessage', message: {} }, ajustes, { leerDocumento: async () => null }, descargar), null);
+});
+
+test('leerDocumento: con clave de Gemini usa su API propia; Word no se envía', async () => {
+  const { leerDocumento } = await import('../src/ia.js');
+  const ajustes = { proveedor: 'anthropic', ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-haiku-4-5', ia_clave: 'sk-ant-x', audio_clave: 'AIza-x', medios: 'gemini' };
+  const original = globalThis.fetch;
+  const llamadas = [];
+  globalThis.fetch = async (url, op) => {
+    llamadas.push({ url, op });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Boleta B001-9' }] } }] }), { status: 200 });
+  };
+  try {
+    assert.equal(await leerDocumento(ajustes, { base64: 'AAAA', mimetype: 'application/pdf' }), 'Boleta B001-9');
+    assert.equal(llamadas.length, 1);
+    assert.match(llamadas[0].url, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.8-flash:generateContent$/);
+    assert.equal(llamadas[0].op.headers['x-goog-api-key'], 'AIza-x');
+    assert.doesNotMatch(llamadas[0].url, /anthropic/);
+    const cuerpo = JSON.parse(llamadas[0].op.body);
+    assert.equal(cuerpo.contents[0].parts[1].inline_data.mime_type, 'application/pdf');
+    const word = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    assert.equal(await leerDocumento(ajustes, { base64: 'AAAA', mimetype: word }), null);
+    assert.equal(llamadas.length, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

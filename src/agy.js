@@ -142,6 +142,7 @@ async function turno(fn) {
 
 const EXT_IMAGEN = { 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const EXT_AUDIO = { mp3: 'mp3', wav: 'wav', aac: 'm4a', ogg: 'ogg' };
+const EXT_DOCUMENTO = { 'application/pdf': 'pdf', 'text/plain': 'txt', 'text/csv': 'csv', 'text/html': 'html', 'text/markdown': 'md', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 
 // Convierte mensajes con formato OpenAI en un solo texto para agy. Las imágenes
 // y audios se guardan como archivos en la carpeta de trabajo y se nombran en el texto.
@@ -166,6 +167,14 @@ export function mensajesATexto(mensajes) {
         const nombre = `audio${archivos.length + 1}.${EXT_AUDIO[p.input_audio?.format] || 'ogg'}`;
         archivos.push({ nombre, datos: Buffer.from(String(p.input_audio?.data || ''), 'base64') });
         trozos.push(`[Nota de voz adjunta: archivo ${nombre} de esta carpeta]`);
+      } else if (p.type === 'file') {
+        // El nombre lo pone el servidor (nunca el que trae el archivo) para no salir de la carpeta.
+        const d = String(p.file?.file_data || '').match(/^data:([^;]+);base64,(.+)$/);
+        if (d) {
+          const nombre = `documento${archivos.length + 1}.${EXT_DOCUMENTO[d[1].toLowerCase()] || 'txt'}`;
+          archivos.push({ nombre, datos: Buffer.from(d[2], 'base64') });
+          trozos.push(`[Documento adjunto: archivo ${nombre} de esta carpeta]`);
+        }
       }
     }
     partes.push(`### ${etiqueta[m.role] || 'MENSAJE'}\n${trozos.join('\n')}`);
