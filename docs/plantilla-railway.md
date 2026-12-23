@@ -32,3 +32,4 @@ Agrégala en el servicio **Evolution API** de la plantilla:
 | Variable | Valor | Por qué |
 |---|---|---|
 | `LOG_LEVEL` | `ERROR,WARN` | Con el valor por defecto, Evolution escribe en el registro cada mensaje completo y la cabecera `apikey`. Así llenaba el límite de 500 líneas por segundo de Railway y dejaba la clave a la vista de quien lea los registros. |
+| `DATABASE_SAVE_DATA_HISTORIC` | `false` | Si Evolution guarda el historial, busca cada aviso de estado en su base y, como los mensajes nuevos no se guardan, descarta el aviso. Ese aviso es el que trae el @lid del contacto: sin él, el asistente no puede unir solo el chat oculto con el del número. |

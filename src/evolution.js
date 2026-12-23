@@ -56,7 +56,7 @@ export async function prepararInstancia(urlWebhook, tokenWebhook) {
       headers: { 'x-token': tokenWebhook },
       byEvents: false,
       base64: false,
-      events: ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'QRCODE_UPDATED'],
+      events: ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'CONNECTION_UPDATE', 'QRCODE_UPDATED'],
     },
   });
   console.log(`Webhook de Evolution apuntando a ${urlWebhook}`);

@@ -72,3 +72,19 @@ test('lidDeResultado: lee el lid que devuelve whatsappNumbers', async () => {
   assert.equal(lidDeResultado({ exists: true }), null);
   assert.equal(lidDeResultado({ lid: 'lid' }), null);
 });
+
+test('une el @lid con el número cuando el aviso de estado trae el mismo id de mensaje', async () => {
+  const { anotarMensaje, procesarActualizacion } = await import('../src/bot.js');
+  const unidos = [];
+  const unir = async (lid, tel) => { unidos.push([lid, tel]); return { unido: true }; };
+  anotarMensaje('ID-PRUEBA-1', '51900000001@s.whatsapp.net');
+  anotarMensaje('ID-PRUEBA-2', '50200000002@lid'); // un @lid no se anota como número
+  assert.deepEqual(await procesarActualizacion({ keyId: 'ID-PRUEBA-2', remoteJid: '50200000002@lid' }, unir), { ignorado: 'sin-par' });
+  assert.deepEqual(await procesarActualizacion({ keyId: 'ID-DESCONOCIDO', remoteJid: '50200000003@lid' }, unir), { ignorado: 'sin-par' });
+  assert.deepEqual(await procesarActualizacion({ keyId: 'ID-PRUEBA-1', remoteJid: '51900000001@s.whatsapp.net' }, unir), { ignorado: 'sin-par' });
+  const r = await procesarActualizacion({ keyId: 'ID-PRUEBA-1', remoteJid: '50200000001@lid' }, unir);
+  assert.equal(r.unido, true);
+  assert.deepEqual(unidos, [['50200000001@lid', '51900000001@s.whatsapp.net']]);
+  assert.deepEqual(await procesarActualizacion({ keyId: 'ID-PRUEBA-1', remoteJid: '50200000001@lid' }, unir), { ignorado: 'conocido' });
+  assert.equal(unidos.length, 1);
+});

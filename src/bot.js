@@ -214,13 +214,46 @@ export function esChatIgnorable(jid) {
   return !jid || jid.endsWith('@g.us') || jid.endsWith('@broadcast') || jid.endsWith('@newsletter') || jid === 'status@broadcast';
 }
 
+// Id de mensaje → chat con número. Evolution entrega un mensaje con el número
+// (messages.upsert) y después su aviso de estado con el @lid (messages.update),
+// con el mismo id: así se sabe que el @lid y el número son el mismo contacto.
+const telefonoDeMensaje = new Map();
+const MAX_IDS_RECORDADOS = 5000;
+
+export function anotarMensaje(id, jid) {
+  if (!id || !String(jid || '').endsWith('@s.whatsapp.net')) return;
+  telefonoDeMensaje.delete(id);
+  telefonoDeMensaje.set(id, jid);
+  if (telefonoDeMensaje.size > MAX_IDS_RECORDADOS) telefonoDeMensaje.delete(telefonoDeMensaje.keys().next().value);
+}
+
+export async function procesarActualizacion(datos, unir = db.unirAlias) {
+  const lid = String(datos?.remoteJid || '');
+  const tel = telefonoDeMensaje.get(datos?.keyId);
+  if (!lid.endsWith('@lid') || !tel) return { ignorado: 'sin-par' };
+  if (aliasConocidos.get(lid) === tel) return { ignorado: 'conocido' };
+  const u = await unir(lid, tel);
+  aliasConocidos.set(lid, tel);
+  // Una respuesta pendiente del chat @lid ya no aplica: el chat ahora es el del número (puede estar en pausa).
+  clearTimeout(temporizadores.get(lid));
+  temporizadores.delete(lid);
+  if (u?.unido) console.log(`Chat oculto ${lid.split('@')[0].slice(-4)} unido con el número terminado en ${tel.split('@')[0].slice(-4)}.`);
+  return { unido: Boolean(u?.unido), lid, telefono: tel };
+}
+
 export async function procesarEvento(evento) {
   const tipo = String(evento?.event || '').toLowerCase().replace('_', '.');
+  if (tipo === 'messages.update') {
+    const lista = Array.isArray(evento.data) ? evento.data : [evento.data];
+    for (const d of lista) await procesarActualizacion(d);
+    return { actualizado: lista.length };
+  }
   if (tipo !== 'messages.upsert') return { ignorado: 'evento' };
   const datos = evento.data || {};
   const key = datos.key || {};
   if (esChatIgnorable(jidDelChat(key))) return { ignorado: 'chat' };
   const jid = await jidCanonico(key);
+  anotarMensaje(key.id, jid);
   const ts = Number(datos.messageTimestamp) || 0;
   const atrasado = ts > 0 && Date.now() / 1000 - ts > ATRASO_MAXIMO_S;
   if (key.fromMe && atrasado) return { ignorado: 'antiguo' };
