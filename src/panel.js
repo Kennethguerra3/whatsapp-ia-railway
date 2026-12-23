@@ -34,7 +34,6 @@ a{color:var(--botella)}
 
 /* Columna verde: quién es, en qué estado está, a dónde ir, y la prueba */
 .riel{background:var(--botella);color:#EAF3EE;padding:26px 22px;display:flex;flex-direction:column;gap:24px}
-@media(min-width:901px){.riel{position:sticky;top:0;height:100vh;overflow:auto}}
 .marca{font-size:.9rem;opacity:.75;margin:0}
 .negocio{font-size:1.7rem;line-height:1.12;font-weight:700;margin:2px 0 0;letter-spacing:-.015em;overflow-wrap:anywhere}
 .estado{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.92rem;margin:10px 0 0}
@@ -63,7 +62,7 @@ nav.vistas small{font-weight:400;opacity:.7}
 .escribir button:hover{background:#E5A936}
 
 /* WabaOmni: la única pieza clara dentro del riel */
-.waba{margin-top:auto;background:#F3F0E6;color:var(--tinta);border-radius:12px;padding:16px 16px 14px}
+.waba{background:#F3F0E6;color:var(--tinta);border-radius:12px;padding:16px 16px 14px}
 .waba p{margin:0}
 .waba .titulo{font-weight:700;font-size:1rem;line-height:1.3}
 .waba ul{margin:8px 0 10px;padding-left:18px;font-size:.88rem;color:#3C4A43}
@@ -113,7 +112,14 @@ nav.vistas small{font-weight:400;opacity:.7}
 .soltar span{color:var(--suave);font-size:.92rem}
 .soltar input{position:absolute;width:1px;height:1px;opacity:0}
 #progreso{margin:12px 0 0;font-weight:700;min-height:1.5em}
+.web{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.web input{flex:1 1 260px;min-width:0}
+.ficha{margin:14px 0 0;border:1px solid var(--linea);border-radius:12px;background:var(--blanco);padding:16px 18px}
+.ficha pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.92rem;margin:8px 0 0;max-height:420px;overflow:auto}
+.ficha p{margin:0}
 #progreso.mal{color:var(--rojo)}
+.ficha .mal{color:var(--rojo);font-weight:700}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 form.campos{display:grid;gap:16px}
 .campo label{display:block;font-weight:700;margin-bottom:5px}
@@ -142,6 +148,22 @@ button.sec:hover{background:var(--hoja)}
 button.borrar{background:transparent;color:var(--rojo);border:1px solid transparent;padding:8px 12px}
 button.borrar:hover{border-color:var(--rojo-f);background:var(--rojo-f)}
 .acciones{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.entrar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}
+.entrar .lado{background-color:var(--botella);background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.6px);background-size:18px 18px;color:#EAF3EE;padding:40px 48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.entrar .muestra{max-width:360px}
+.entrar .muestra p{margin:0}
+.entrar .lema{font-size:2.1rem;line-height:1.12;font-weight:700;letter-spacing:-.015em;margin:0;max-width:15ch}
+.ingreso{display:flex;align-items:center;padding:40px 48px}
+.formulario-entrar{width:100%;max-width:380px}
+.formulario-entrar h1{font-size:1.7rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
+.ayuda-ingreso{color:var(--suave);margin:0 0 24px;font-size:.95rem}
+.formulario-entrar .campo{margin-bottom:16px}
+.formulario-entrar button{width:100%;padding:12px 18px;margin-top:6px}
+.formulario-entrar .error{margin:0 0 16px}
+@media(max-width:760px){.entrar{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.entrar .lado{padding:24px 22px;gap:16px}.entrar .muestra{display:none}.entrar .lema{font-size:1.35rem;max-width:none}.ingreso{padding:28px 22px;align-items:flex-start}}
+.salir{margin:0}
+.salir button{background:transparent;color:#EAF3EE;border:1px solid rgba(255,255,255,.3);padding:6px 12px;font-size:.88rem;font-weight:400}
+.salir button:hover{background:var(--botella2)}
 @media(prefers-reduced-motion:no-preference){.estado.open .punto{animation:latir 2.4s ease-in-out infinite}}
 @keyframes latir{50%{box-shadow:0 0 0 7px rgba(94,224,160,0)}}
 `;
@@ -151,6 +173,30 @@ const FUENTE = '<link rel="preconnect" href="https://fonts.googleapis.com"><link
 function documento(titulo, cuerpo) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo)}</title>${FUENTE}<style>${ESTILO}</style></head><body>${cuerpo}</body></html>`;
+}
+
+// Página de ingreso: reemplaza la ventana gris del navegador.
+export function paginaEntrar({ error = '', usuario = '' } = {}) {
+  return documento('Entrar · Asistente de WhatsApp', `<div class="entrar">
+<section class="lado" aria-hidden="true">
+<p class="marca">Asistente de WhatsApp y WhatsApp Business</p>
+<div class="muestra burbujas">
+<p class="burbuja cliente">Hola, ¿a qué hora cierran hoy?</p>
+<p class="burbuja bot">Hola, hoy atendemos hasta las 10 p. m. ¿Te ayudo con un pedido?</p>
+</div>
+<p class="lema">Tu WhatsApp responde solo, con los datos de tu negocio.</p>
+</section>
+<main class="ingreso">
+<form method="post" action="/entrar" class="formulario-entrar">
+<h1>Entra a tu panel</h1>
+<p class="ayuda-ingreso">Usa el usuario y la clave que pusiste al instalar la plantilla en Railway (variables PANEL_USER y PANEL_PASSWORD).</p>
+${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+<div class="campo"><label for="usuario">Usuario</label><input type="text" id="usuario" name="usuario" value="${esc(usuario)}" autocomplete="username" autocapitalize="none" spellcheck="false" required ${usuario ? '' : 'autofocus'}></div>
+<div class="campo"><label for="clave">Clave</label><input type="password" id="clave" name="clave" autocomplete="current-password" required ${usuario ? 'autofocus' : ''}></div>
+<button>Entrar</button>
+</form>
+</main>
+</div>`);
 }
 
 export function paginaMensaje(titulo, texto) {
@@ -166,7 +212,7 @@ function estadoConexion(estado) {
 }
 
 // Número legible: los chats @lid son identificadores privados, no teléfonos.
-function numeroVisible(jid) {
+export function numeroVisible(jid) {
   const [num, dominio] = String(jid || '').split('@');
   if (dominio === 's.whatsapp.net' || dominio === 'c.us') return '+' + num;
   return 'Número oculto por WhatsApp';
@@ -195,7 +241,7 @@ function vistaInicio(d, ctx) {
   const pasos = [
     { hecho: conectado, texto: 'Vincula tu WhatsApp con el código de abajo.' },
     { hecho: iaLista, texto: 'Pega la clave de tu proveedor de IA en <a href="/?ver=ajustes">Ajustes</a>.' },
-    { hecho: sabeAlgo, texto: 'Sube tu catálogo, carta o preguntas frecuentes en <a href="/?ver=conocimiento">Lo que sabe</a>.' },
+    { hecho: sabeAlgo, texto: 'Dale la dirección de tu web o sube tu catálogo, carta o preguntas frecuentes en <a href="/?ver=conocimiento">Lo que sabe</a>.' },
   ];
   const empezar = pasos.every((p) => p.hecho)
     ? ''
@@ -206,7 +252,8 @@ function vistaInicio(d, ctx) {
     ? ''
     : `<section class="vincular" aria-labelledby="t-vincular"><div id="qr" role="img" aria-live="polite">${qrImg}</div>
 <div><h2 id="t-vincular">Vincula el WhatsApp del negocio</h2><p class="bajada" style="margin:0">Sirve WhatsApp normal o WhatsApp Business. Tu celular sigue funcionando igual.</p>
-<ol><li>Abre WhatsApp en el celular del negocio.</li><li>Entra a <strong>Dispositivos vinculados</strong>.</li><li>Toca <strong>Vincular un dispositivo</strong> y escanea este código.</li></ol>
+<p class="bajada">Funciona con WhatsApp y con WhatsApp Business.</p>
+<ol><li>Abre WhatsApp o WhatsApp Business en el celular del negocio.</li><li>Entra a <strong>Dispositivos vinculados</strong>.</li><li>Toca <strong>Vincular un dispositivo</strong> y escanea este código.</li></ol>
 ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando la conexión, espera unos segundos.</p>'}</div></section>`;
 
   const filas = d.chats
@@ -253,7 +300,10 @@ ${d.errorDocumento ? `<p class="aviso mal" role="alert">${esc(d.errorDocumento)}
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
 
 <section class="bloque" aria-labelledby="t-docs"><h2 id="t-docs">Documentos</h2>
-<p class="bajada">Catálogos, cartas, listas de precios, manuales o un libro entero. En cada mensaje el asistente busca las partes que tienen que ver con la pregunta del cliente.</p>
+<p class="bajada">Tu página web, catálogos, cartas, listas de precios, manuales o un libro entero. En cada mensaje el asistente busca las partes que tienen que ver con la pregunta del cliente.</p>
+<form class="web" id="form-web"><label class="oculto" for="url-web">Dirección de tu página web</label><input type="text" inputmode="url" id="url-web" name="url" placeholder="https://minegocio.com" maxlength="500" required><button id="boton-web">Leer mi web</button></form>
+<p class="bajada" style="margin-top:-8px">La IA recorre hasta 25 páginas de tu sitio y arma la ficha del negocio: servicios, precios, horario, contacto y preguntas frecuentes.</p>
+<div id="resultado-web" aria-live="polite"></div>
 <label class="soltar" id="soltar"><input type="file" id="archivo" accept=".pdf,.txt,.md,.csv" multiple>
 <strong>Arrastra aquí tus archivos o toca para elegirlos</strong><span>PDF, TXT, MD o CSV, hasta 20 MB cada uno. Un PDF escaneado como foto no se puede leer.</span></label>
 <p id="progreso" aria-live="polite"></p>
@@ -265,8 +315,8 @@ ${filas ? `<ul class="lista">${filas}</ul>` : ''}
 </section>
 
 <form method="post" action="/ajustes" class="campos bloque"><input type="hidden" name="vista" value="conocimiento">
-<h2>Lo esencial del negocio</h2>
-<p class="bajada" style="margin:0">Lo que el asistente debe tener siempre a mano, aunque no esté en un documento.</p>
+<div><h2>Lo esencial del negocio</h2>
+<p class="bajada" style="margin:4px 0 0">Lo que el asistente debe tener siempre a mano, aunque no esté en un documento.</p></div>
 <div class="campo"><label for="informacion">Productos, precios, dirección, delivery y formas de pago</label>
 <textarea class="grande" id="informacion" name="informacion" maxlength="30000" placeholder="Pollo a la brasa: 1/4 S/ 18, 1/2 S/ 32, entero S/ 60.&#10;Delivery a Miraflores y San Isidro: S/ 5.&#10;Pagos: Yape, Plin y efectivo.&#10;Dirección: Av. Larco 123, Miraflores.">${esc(a.informacion)}</textarea></div>
 <div class="campo"><label for="horario">Horario de atención</label><textarea id="horario" name="horario" maxlength="1000" placeholder="Lunes a sábado de 12:00 a 22:00. Domingo cerrado.">${esc(a.horario)}</textarea></div>
@@ -335,6 +385,25 @@ entrada.addEventListener('change',()=>subir([...entrada.files]));
 ['dragleave','drop'].forEach(t=>zona.addEventListener(t,e=>{e.preventDefault();zona.classList.remove('encima');}));
 zona.addEventListener('drop',e=>subir([...e.dataTransfer.files]));`;
 
+// Leer la web: el servidor recorre el sitio y la IA arma la ficha; se muestra para revisarla.
+const SCRIPT_WEB = `const formWeb=document.getElementById('form-web'),salida=document.getElementById('resultado-web'),botonWeb=document.getElementById('boton-web');
+function escWeb(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+formWeb.addEventListener('submit',async e=>{
+  e.preventDefault();botonWeb.disabled=true;
+  salida.innerHTML='<p id="progreso">Leyendo tu web y armando la ficha. Puede tardar uno o dos minutos…</p>';
+  try{
+    const r=await fetch('/documentos/web',{method:'POST',body:new URLSearchParams(new FormData(formWeb)),credentials:'same-origin'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'No se pudo leer la web');
+    let h='<div class="ficha"><p><strong>Leí '+d.paginas+' página'+(d.paginas===1?'':'s')+' de '+escWeb(d.sitio)+'.</strong> '+(d.ficha?'Esta es la ficha que armó la IA. Revísala: si algo está mal, corrígelo en tu web o agrega un texto con el dato correcto.':'')+'</p>';
+    if(d.avisoFicha)h+='<p class="mal" style="margin-top:8px">'+escWeb(d.avisoFicha)+'</p>';
+    if(d.ficha)h+='<pre>'+escWeb(d.ficha)+'</pre>';
+    h+='<p style="margin-top:12px"><a href="/?ver=conocimiento&documento=1">Listo, ver mis documentos</a></p></div>';
+    salida.innerHTML=h;
+  }catch(err){salida.innerHTML='<p id="progreso" class="mal">'+escWeb(err.message)+'</p>';}
+  botonWeb.disabled=false;
+});`;
+
 const SCRIPT_QR = `const TEXTOS={open:['open','WhatsApp conectado'],connecting:['espera','Esperando que escanees el código'],close:['espera','WhatsApp sin conectar']};
 async function verQR(){
   try{const r=await fetch(location.origin+'/qr.json',{cache:'no-store',credentials:'same-origin'});const d=await r.json();
@@ -381,13 +450,13 @@ export function paginaPanel(d) {
 
   const scripts = [
     vista === 'ajustes' ? SCRIPT_AJUSTES : '',
-    vista === 'conocimiento' ? SCRIPT_DOCUMENTOS : '',
+    vista === 'conocimiento' ? SCRIPT_DOCUMENTOS + '\n' + SCRIPT_WEB : '',
     ctx.conectado ? '' : SCRIPT_QR,
   ].join('\n');
 
   const cuerpo = `<div class="app">
 <aside class="riel">
-<div><p class="marca">Asistente de WhatsApp</p><p class="negocio">${esc(nombre)}</p>
+<div><p class="marca">Asistente de WhatsApp y WhatsApp Business</p><p class="negocio">${esc(nombre)}</p>
 <p class="estado ${est.clase}" id="estado"><span class="punto"></span><span id="estado-texto">${esc(est.texto)}</span></p></div>
 <nav class="vistas" aria-label="Secciones del panel">${enlaces}</nav>
 <section class="chat" aria-labelledby="t-probar"><h2 id="t-probar">Pruébalo aquí</h2>
@@ -398,6 +467,7 @@ export function paginaPanel(d) {
 <ul><li>Bandeja compartida para todo el equipo</li><li>Reparto de chats y tiempos de respuesta</li><li>Campañas con tope de gasto y varios números</li></ul>
 <p class="precio">WabaOmni: 14 días gratis, sin tarjeta. Luego $6 una sola vez con tu número.</p>
 <a class="ir" href="${WABAOMNI}" target="_blank" rel="noopener">Probar WabaOmni gratis</a></div>
+<form method="post" action="/salir" class="salir"><button>Cerrar sesión</button></form>
 </aside>
 <main class="trabajo">${guardadoInicio}${contenido}</main>
 </div>

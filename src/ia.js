@@ -66,30 +66,41 @@ const HERRAMIENTAS = [
   },
 ];
 
-// Devuelve { texto, derivar, motivo }.
-export async function responder(ajustes, historial, documentos = '') {
+async function llamar(ajustes, cuerpo, tiempo = 60000) {
   const url = (ajustes.ia_url || '').replace(/\/+$/, '');
   if (!url || !ajustes.ia_modelo || !ajustes.ia_clave) {
-    throw new Error('Falta configurar la IA (proveedor, modelo o clave) en el panel.');
+    throw new Error('Falta configurar la IA (proveedor, modelo o clave) en Ajustes.');
   }
   const res = await fetch(`${url}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${ajustes.ia_clave}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: ajustes.ia_modelo,
-      messages: armarMensajes(ajustes, historial, documentos),
-      tools: HERRAMIENTAS,
-      temperature: 0.3,
-      max_tokens: 800,
-    }),
-    signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({ model: ajustes.ia_modelo, ...cuerpo }),
+    signal: AbortSignal.timeout(tiempo),
   });
-  const cuerpo = await res.text();
-  if (!res.ok) throw new Error(`La IA respondió ${res.status}: ${cuerpo.slice(0, 300)}`);
-  const datos = JSON.parse(cuerpo);
-  const msg = datos?.choices?.[0]?.message || {};
-  let texto = typeof msg.content === 'string' ? msg.content : Array.isArray(msg.content) ? msg.content.map((p) => p.text || '').join('') : '';
-  texto = limpiarMarkdown(texto).slice(0, MAX_RESPUESTA);
+  const texto = await res.text();
+  if (!res.ok) throw new Error(`La IA respondió ${res.status}: ${texto.slice(0, 300)}`);
+  return JSON.parse(texto)?.choices?.[0]?.message || {};
+}
+
+function contenido(msg) {
+  return typeof msg.content === 'string' ? msg.content : Array.isArray(msg.content) ? msg.content.map((p) => p.text || '').join('') : '';
+}
+
+// Una consulta libre a la IA (sin herramientas). Devuelve el texto tal cual.
+export async function completar(ajustes, mensajes, { max_tokens = 1500, temperature = 0.2 } = {}) {
+  const msg = await llamar(ajustes, { messages: mensajes, max_tokens, temperature }, 120000);
+  return contenido(msg);
+}
+
+// Devuelve { texto, derivar, motivo }.
+export async function responder(ajustes, historial, documentos = '') {
+  const msg = await llamar(ajustes, {
+    messages: armarMensajes(ajustes, historial, documentos),
+    tools: HERRAMIENTAS,
+    temperature: 0.3,
+    max_tokens: 800,
+  });
+  let texto = limpiarMarkdown(contenido(msg)).slice(0, MAX_RESPUESTA);
   let derivar = false;
   let motivo = '';
   for (const t of msg.tool_calls || []) {

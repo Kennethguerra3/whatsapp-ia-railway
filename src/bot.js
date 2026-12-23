@@ -42,11 +42,16 @@ const DESCRIPCION_TIPO = {
   contactMessage: 'un contacto',
 };
 
-// Número al que se responde: Evolution puede mandar el chat como @lid y el
-// número real en remoteJidAlt.
+// Número al que se responde. WhatsApp oculta el teléfono de algunos contactos
+// con un identificador privado (@lid, de 14-15 dígitos, que NO es un teléfono).
+// El número real, si WhatsApp lo comparte, llega en remoteJidAlt
+// (o en senderPn en versiones anteriores de Baileys).
 export function jidDelChat(key = {}) {
   const jid = key.remoteJid || '';
-  if (jid.endsWith('@lid') && key.remoteJidAlt) return key.remoteJidAlt;
+  if (!jid.endsWith('@lid')) return jid;
+  for (const alt of [key.remoteJidAlt, key.senderPn]) {
+    if (typeof alt === 'string' && alt.endsWith('@s.whatsapp.net')) return alt;
+  }
   return jid;
 }
 

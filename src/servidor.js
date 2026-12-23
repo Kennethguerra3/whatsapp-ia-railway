@@ -4,8 +4,9 @@ import crypto from 'node:crypto';
 import * as db from './db.js';
 import * as evo from './evolution.js';
 import { procesarEvento } from './bot.js';
-import { PROVEEDORES, responder, listarModelos } from './ia.js';
-import { paginaPanel, paginaMensaje } from './panel.js';
+import { PROVEEDORES, responder, listarModelos, completar } from './ia.js';
+import { leerSitio, armarFicha, textoDePaginas } from './web.js';
+import { paginaPanel, paginaMensaje, paginaEntrar } from './panel.js';
 import * as docs from './documentos.js';
 
 const PUERTO = Number(process.env.PORT || 3000);
@@ -31,11 +32,78 @@ function igualSeguro(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+// Sesión del panel: cookie firmada con una clave que sale de PANEL_PASSWORD,
+// así cambiar la clave en Railway cierra todas las sesiones abiertas.
+const DURACION_SESION_S = 30 * 24 * 3600;
+const FIRMA_SESION = crypto.createHash('sha256').update(`sesion:${USUARIO_PANEL}:${CLAVE_PANEL}`).digest();
+
+function firmar(texto) {
+  return crypto.createHmac('sha256', FIRMA_SESION).update(texto).digest('base64url');
+}
+
+function crearSesion() {
+  const vence = Math.floor(Date.now() / 1000) + DURACION_SESION_S;
+  const datos = `${vence}.${crypto.randomBytes(9).toString('base64url')}`;
+  return `${datos}.${firmar(datos)}`;
+}
+
+function leerCookie(req, nombre) {
+  for (const parte of String(req.headers.cookie || '').split(';')) {
+    const i = parte.indexOf('=');
+    if (i > 0 && parte.slice(0, i).trim() === nombre) return parte.slice(i + 1).trim();
+  }
+  return '';
+}
+
+function sesionValida(valor) {
+  const partes = String(valor || '').split('.');
+  if (partes.length !== 3) return false;
+  const [vence, azar, firma] = partes;
+  if (!igualSeguro(firma, firmar(`${vence}.${azar}`))) return false;
+  return Number(vence) > Date.now() / 1000;
+}
+
+function esHttps(req) {
+  return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+}
+
+function cookieSesion(req, valor, maxAge) {
+  return `sesion=${valor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${esHttps(req) ? '; Secure' : ''}`;
+}
+
+// La cabecera Basic sigue valiendo para scripts (curl -u), pero el navegador ya no ve la ventana emergente.
 function autorizado(req) {
+  if (sesionValida(leerCookie(req, 'sesion'))) return true;
   const h = req.headers.authorization || '';
   if (!h.startsWith('Basic ')) return false;
   const [u, ...resto] = Buffer.from(h.slice(6), 'base64').toString('utf8').split(':');
   return igualSeguro(u, USUARIO_PANEL) && igualSeguro(resto.join(':'), CLAVE_PANEL);
+}
+
+// Freno a quien prueba claves: 8 fallos en 15 minutos por dirección bloquean ese rato.
+const INTENTOS = new Map();
+const VENTANA_INTENTOS_MS = 15 * 60 * 1000;
+const MAX_FALLOS = 8;
+
+function ipCliente(req) {
+  return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+}
+
+function bloqueado(ip) {
+  const r = INTENTOS.get(ip);
+  if (!r) return false;
+  if (Date.now() - r.desde > VENTANA_INTENTOS_MS) {
+    INTENTOS.delete(ip);
+    return false;
+  }
+  return r.fallos >= MAX_FALLOS;
+}
+
+function anotarFallo(ip) {
+  const r = INTENTOS.get(ip);
+  if (!r || Date.now() - r.desde > VENTANA_INTENTOS_MS) INTENTOS.set(ip, { desde: Date.now(), fallos: 1 });
+  else r.fallos += 1;
+  if (INTENTOS.size > 5000) INTENTOS.clear();
 }
 
 // Un formulario enviado desde otra web no debe poder usar la sesión del panel.
@@ -82,6 +150,14 @@ function leerBinario(req, limite) {
     req.on('error', reject);
   });
 }
+
+// Reemplaza un documento con el mismo nombre (al volver a leer la misma web).
+async function reemplazarDocumento(nombre, texto) {
+  for (const d of await db.listarDocumentos()) if (d.nombre === nombre) await db.borrarDocumento(d.id);
+  return agregarDocumento(nombre, texto);
+}
+
+let leyendoWeb = false;
 
 async function agregarDocumento(nombre, texto) {
   const limpio = docs.limpiarTexto(texto).slice(0, docs.MAX_CARACTERES_DOC);
@@ -177,10 +253,37 @@ async function manejar(req, res) {
     return;
   }
 
+  if (ruta === '/entrar') {
+    if (req.method === 'GET') {
+      if (autorizado(req)) return enviar(res, 303, '', 'text/plain', { Location: '/' });
+      return enviar(res, 200, paginaEntrar(), 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
+    }
+    if (req.method !== 'POST') return enviar(res, 405, 'Método no permitido', 'text/plain');
+    if (!mismoOrigen(req)) return enviar(res, 403, 'Origen no permitido', 'text/plain');
+    const ip = ipCliente(req);
+    if (bloqueado(ip)) {
+      return enviar(res, 429, paginaEntrar({ error: 'Demasiados intentos con clave equivocada. Espera 15 minutos y vuelve a probar.' }));
+    }
+    const form = new URLSearchParams(await leerCuerpo(req, 10_000));
+    const usuario = (form.get('usuario') || '').trim();
+    if (igualSeguro(usuario, USUARIO_PANEL) && igualSeguro(form.get('clave') || '', CLAVE_PANEL)) {
+      INTENTOS.delete(ip);
+      return enviar(res, 303, '', 'text/plain', { Location: '/', 'Set-Cookie': cookieSesion(req, crearSesion(), DURACION_SESION_S) });
+    }
+    anotarFallo(ip);
+    return enviar(res, 401, paginaEntrar({ error: 'El usuario o la clave no coinciden. Revisa PANEL_USER y PANEL_PASSWORD en las variables del servicio en Railway.', usuario }));
+  }
+
+  if (ruta === '/salir' && req.method === 'POST') {
+    if (!mismoOrigen(req)) return enviar(res, 403, 'Origen no permitido', 'text/plain');
+    return enviar(res, 303, '', 'text/plain', { Location: '/entrar', 'Set-Cookie': cookieSesion(req, '', 0) });
+  }
+
   if (!autorizado(req)) {
-    return enviar(res, 401, 'Necesitas usuario y clave del panel.', 'text/plain; charset=utf-8', {
-      'WWW-Authenticate': 'Basic realm="Asistente de WhatsApp", charset="UTF-8"',
-    });
+    // El navegador va a la página de ingreso; las llamadas del panel (JSON) reciben 401 y el panel recarga.
+    const quiereHtml = req.method === 'GET' && String(req.headers.accept || '').includes('text/html');
+    if (quiereHtml) return enviar(res, 303, '', 'text/plain', { Location: '/entrar' });
+    return enviar(res, 401, JSON.stringify({ error: 'Tu sesión venció. Recarga la página y vuelve a entrar.' }), 'application/json; charset=utf-8');
   }
 
   if (req.method === 'POST' && !mismoOrigen(req)) return enviar(res, 403, 'Origen no permitido', 'text/plain');
@@ -211,6 +314,31 @@ async function manejar(req, res) {
   }
 
   const form = new URLSearchParams(await leerCuerpo(req));
+
+  // Leer la web del negocio: guarda el texto de las páginas y la ficha que arma la IA.
+  if (ruta === '/documentos/web') {
+    const json = (codigo, cuerpo) => enviar(res, codigo, JSON.stringify(cuerpo), 'application/json; charset=utf-8');
+    if (leyendoWeb) return json(409, { error: 'Ya estoy leyendo una web. Espera a que termine.' });
+    leyendoWeb = true;
+    try {
+      const { sitio, paginas } = await leerSitio(form.get('url'));
+      await reemplazarDocumento(`Web ${sitio} (páginas)`, textoDePaginas(paginas));
+      const ajustes = await db.leerAjustes();
+      let ficha = '';
+      let avisoFicha = '';
+      try {
+        ficha = await armarFicha(completar, ajustes, sitio, paginas);
+        await reemplazarDocumento(`Ficha de ${sitio}.md`, ficha);
+      } catch (e) {
+        avisoFicha = `Guardé el texto de la web, pero la ficha no se pudo armar: ${e.message}`;
+      }
+      return json(200, { sitio, paginas: paginas.length, urls: paginas.map((p) => p.url), ficha, avisoFicha });
+    } catch (e) {
+      return json(400, { error: e.message });
+    } finally {
+      leyendoWeb = false;
+    }
+  }
 
   if (ruta === '/ajustes') {
     const cambios = {};

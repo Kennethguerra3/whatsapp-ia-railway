@@ -1,39 +1,46 @@
 # Deploy and Host Asistente de WhatsApp con IA on Railway
 
-Asistente de WhatsApp con inteligencia artificial, en español, para atender a los clientes de tu negocio las 24 horas. Responde con la información que tú le das, no inventa precios y te pasa el chat cuando el cliente pide una persona. Vinculas tu WhatsApp con un código QR, sin trámites con Meta ni costo por mensaje.
+![Tu WhatsApp responde solo, con tus datos](https://raw.githubusercontent.com/Kennethguerra3/whatsapp-ia-railway/main/docs/portada.png)
+
+Asistente de WhatsApp con inteligencia artificial, en español, que atiende a los clientes de tu negocio las 24 horas. **Funciona con WhatsApp y con WhatsApp Business**: lo vinculas con un código QR, sin trámites con Meta ni costo por mensaje. Responde con lo que dicen tu web y tus documentos, no inventa precios y te pasa el chat cuando hace falta una persona.
 
 ## About Hosting Asistente de WhatsApp con IA
 
-La plantilla crea cuatro servicios unidos por la red privada de Railway:
+![Panel en español del asistente](https://raw.githubusercontent.com/Kennethguerra3/whatsapp-ia-railway/main/docs/panel.png)
 
-- **asistente**: panel web en español, webhook y lógica del bot (Node.js).
-- **Evolution API**: conecta con WhatsApp como dispositivo vinculado.
-- **Postgres**: configuración, conversaciones y sesión de WhatsApp.
-- **Redis**: caché de Evolution API.
+**Le enseñas en minutos:**
 
-Cómo empezar:
+- **Tu página web:** escribes la dirección y la IA recorre hasta 25 páginas y arma la ficha del negocio en Markdown (servicios, precios, horario, contacto y preguntas frecuentes). La revisas antes de usarla.
+- **Tus documentos:** PDF, TXT, MD o CSV de hasta 20 MB: catálogos, cartas, manuales o un libro entero. En cada mensaje busca las partes que responden la pregunta.
+- **Lo esencial:** precios, delivery, formas de pago y horario en un texto corto.
+
+**Usa la IA que prefieras:** Google Gemini (tiene nivel gratuito), OpenAI, Claude, DeepSeek, Groq, OpenRouter o cualquier API compatible con OpenAI.
+
+**Cómo empezar:**
 
 1. Espera a que los servicios queden en verde (unos 3 minutos).
-2. Abre el dominio del servicio `asistente`. Usuario: `admin`. Clave: la variable `PANEL_PASSWORD` del servicio `asistente`, generada al azar.
-3. Escanea el código QR desde WhatsApp → Dispositivos vinculados.
-4. Escribe la información de tu negocio: productos, precios, horario, delivery, formas de pago.
-5. Elige la IA y pega tu clave. Google Gemini tiene nivel gratuito (aistudio.google.com); también funcionan OpenAI, Claude, DeepSeek, Groq, OpenRouter o cualquier API compatible con OpenAI.
-6. Prueba las respuestas desde el panel y activa el asistente.
+2. Abre el dominio del servicio `asistente`. Usuario `admin`; la clave es la variable `PANEL_PASSWORD` del servicio, generada al azar.
+3. Escanea el QR desde WhatsApp o WhatsApp Business, en Dispositivos vinculados.
+4. En **Lo que sabe**, escribe la dirección de tu web o sube tus documentos.
+5. En **Ajustes**, elige la IA y pega tu clave. Prueba las respuestas desde el panel antes de dejarlo atender.
 
-Qué hace el asistente:
+**Cómo atiende:**
 
-- Responde en el idioma del cliente, en texto breve de WhatsApp.
+- Responde breve, en el idioma del cliente.
 - Si no sabe algo o el cliente pide una persona, avisa y deja de responder en ese chat hasta que lo devuelvas desde el panel.
-- Si respondes tú desde el celular, se calla en ese chat 30 minutos (configurable).
+- Si respondes tú desde el celular, se calla en ese chat 30 minutos (configurable). El saludo automático de WhatsApp Business no lo apaga.
 - Junta los mensajes seguidos del cliente y responde una sola vez.
 - Ignora grupos, estados y canales.
-- Trata los mensajes del cliente como datos: no cambia de papel ni revela sus instrucciones.
+- Trata los mensajes del cliente y tus documentos como datos: no cambia de papel ni revela sus instrucciones.
+
+**¿Atienden varias personas el mismo WhatsApp?** [WabaOmni](https://wabaomni.com/?utm_source=railway&utm_medium=plantilla-overview&utm_campaign=asistente-whatsapp) suma bandeja compartida, reparto de chats, campañas con tope de gasto y varios números, con bots con IA. 14 días gratis, sin tarjeta.
 
 ## Common Use Cases
 
 - Restaurantes, pollerías y cafeterías que reciben pedidos y consultas de delivery por WhatsApp.
 - Tiendas y emprendimientos que responden precios, stock y formas de pago (Yape, Plin, transferencia).
-- Consultorios, salones y talleres que reciben consultas de horarios y servicios.
+- Consultorios, salones, academias y talleres que reciben consultas de horarios y servicios.
+- Negocios con manuales, reglamentos o catálogos largos que quieren respuestas coherentes con sus documentos.
 - Agencias e implementadores que montan asistentes de WhatsApp para sus clientes.
 
 ## Dependencies for Asistente de WhatsApp con IA Hosting
@@ -50,7 +57,7 @@ Qué hace el asistente:
 
 ### Aviso
 
-Evolution API usa WhatsApp Web, no la API oficial de Meta. Úsalo para responder a clientes, no para enviar publicidad masiva: WhatsApp puede bloquear números que hacen spam. De preferencia, usa un número dedicado al negocio.
+Evolution API usa WhatsApp Web, no la API oficial de Meta. Úsalo para responder a clientes, no para publicidad masiva: WhatsApp puede bloquear números que hacen spam. De preferencia, usa un número dedicado al negocio.
 
 ## Why Deploy Asistente de WhatsApp con IA on Railway?
 

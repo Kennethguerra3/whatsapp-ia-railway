@@ -38,5 +38,6 @@ services:
       EVOLUTION_API_KEY: clave-local-prueba
       PANEL_PASSWORD: panel-prueba-123
       ASISTENTE_URL_INTERNA: http://asistente:8080
+      WEB_PERMITIR_PRIVADAS: "si"  # solo en local, para leer el sitio de prueba de la IA falsa
 volumes:
   pgdata:

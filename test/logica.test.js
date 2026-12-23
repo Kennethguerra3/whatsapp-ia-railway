@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 process.env.DATABASE_URL ||= 'postgresql://x:y@127.0.0.1:1/z';
 const { textoDelMensaje, jidDelChat, esChatIgnorable } = await import('../src/bot.js');
 const { armarPrompt, armarMensajes, limpiarMarkdown, REGLAS_FIJAS } = await import('../src/ia.js');
-const { esc } = await import('../src/panel.js');
+const { esc, numeroVisible } = await import('../src/panel.js');
 
 test('lee el texto de los distintos tipos de mensaje', () => {
   assert.equal(textoDelMensaje({ conversation: ' hola ' }), 'hola');
@@ -16,6 +16,10 @@ test('lee el texto de los distintos tipos de mensaje', () => {
 test('usa el número real cuando el chat llega como @lid', () => {
   assert.equal(jidDelChat({ remoteJid: '1@lid', remoteJidAlt: '51999@s.whatsapp.net' }), '51999@s.whatsapp.net');
   assert.equal(jidDelChat({ remoteJid: '51999@s.whatsapp.net' }), '51999@s.whatsapp.net');
+  assert.equal(jidDelChat({ remoteJid: '58033682022546@lid', senderPn: '51999@s.whatsapp.net' }), '51999@s.whatsapp.net');
+  assert.equal(jidDelChat({ remoteJid: '58033682022546@lid' }), '58033682022546@lid');
+  assert.equal(numeroVisible('58033682022546@lid'), 'Número oculto por WhatsApp');
+  assert.equal(numeroVisible('51999888777@s.whatsapp.net'), '+51999888777');
 });
 
 test('ignora grupos, estados y canales', () => {
