@@ -140,14 +140,37 @@ test('aprenderEstilo: pide suficientes mensajes y devuelve la descripción', asy
 test('ajustesMedios: con clave de Gemini aparte, los audios van a Gemini y lo demás no cambia', async () => {
   const { ajustesMedios, modoAudio, URL_GEMINI } = await import('../src/ia.js');
   const claude = { ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-x', ia_clave: 'k-claude' };
-  assert.equal(ajustesMedios(claude), claude);
-  assert.equal(ajustesMedios({ ...claude, audio_clave: '   ' }).ia_clave, 'k-claude');
+  // Sin clave de Gemini lee la suscripción de Google; nunca Claude.
+  assert.equal(ajustesMedios(claude).ia_url, 'agy');
+  assert.equal(ajustesMedios({ ...claude, audio_clave: '   ' }).ia_url, 'agy');
+  assert.equal(ajustesMedios({ ...claude, medios: 'gemini' }).ia_url, 'agy');
+  assert.equal(ajustesMedios({ ...claude, medios: 'principal' }).ia_url, 'agy');
+  assert.equal(ajustesMedios({ ...claude, medios: 'agy', audio_clave: 'k' }).ia_url, 'agy');
+  const conAgy = { ia_url: 'agy', ia_modelo: 'gemini-4-carbon-high', ia_clave: '' };
+  assert.equal(ajustesMedios(conAgy), conAgy);
   const a = ajustesMedios({ ...claude, audio_clave: ' k-gem ', audio_modelo: '' });
   assert.equal(a.ia_url, URL_GEMINI);
   assert.equal(a.ia_clave, 'k-gem');
   assert.equal(a.ia_modelo, 'gemini-3.8-flash');
   assert.deepEqual(modoAudio(a), { tipo: 'chat' });
   assert.equal(ajustesMedios({ ...claude, audio_clave: 'k', audio_modelo: 'gemini-otro' }).ia_modelo, 'gemini-otro');
+});
+
+test('describirImagen: con Claude arriba y sin clave de Gemini, Claude nunca lee la imagen', async () => {
+  const { describirImagen } = await import('../src/ia.js');
+  const original = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'x' } }] }), { status: 200 });
+  };
+  // agy no está instalado en las pruebas: falla, y no se le pasa la imagen a Claude.
+  try {
+    await assert.rejects(describirImagen({ ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-x', ia_clave: 'k' }, { base64: 'AAAA', mimetype: 'image/jpeg' }));
+    assert.ok(!urls.some((u) => u.includes('anthropic')));
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test('transcribirAudio: con Claude y clave de Gemini, llama a Gemini con input_audio', async () => {
@@ -159,8 +182,8 @@ test('transcribirAudio: con Claude y clave de Gemini, llama a Gemini con input_a
     return new Response(JSON.stringify({ choices: [{ message: { content: 'hola, quiero dos' } }] }), { status: 200 });
   };
   try {
-    const sinClave = await transcribirAudio({ ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'c', ia_clave: 'k' }, { base64: 'AAA', mimetype: 'audio/ogg' });
-    assert.equal(sinClave, null);
+    // Sin clave le toca a la suscripción (agy no está instalado aquí): falla y Claude no la escucha.
+    await assert.rejects(transcribirAudio({ ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'c', ia_clave: 'k' }, { base64: 'AAA', mimetype: 'audio/ogg' }));
     assert.equal(llamadas.length, 0);
     const t = await transcribirAudio({ ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'c', ia_clave: 'k', audio_clave: 'g' }, { base64: 'AAA', mimetype: 'audio/ogg; codecs=opus' });
     assert.equal(t, 'hola, quiero dos');
@@ -176,7 +199,7 @@ test('transcribirAudio: con Claude y clave de Gemini, llama a Gemini con input_a
   }
 });
 
-test('describirImagen: con clave de Gemini, la imagen la mira Gemini; sin ella, la IA principal', async () => {
+test('describirImagen: con clave de Gemini, la imagen la mira Gemini y no Claude', async () => {
   const { describirImagen, URL_GEMINI } = await import('../src/ia.js');
   const original = globalThis.fetch;
   const llamadas = [];
@@ -190,9 +213,7 @@ test('describirImagen: con clave de Gemini, la imagen la mira Gemini; sin ella, 
     assert.equal(llamadas[0].url, `${URL_GEMINI}/chat/completions`);
     assert.equal(llamadas[0].op.headers.Authorization, 'Bearer g');
     assert.equal(JSON.parse(llamadas[0].op.body).messages[0].content[1].type, 'image_url');
-    await describirImagen(claude, { base64: 'AAA', mimetype: 'image/jpeg' });
-    assert.equal(llamadas[1].url, 'https://api.anthropic.com/v1/chat/completions');
-    assert.equal(llamadas[1].op.headers.Authorization, 'Bearer k');
+    assert.equal(llamadas.length, 1);
   } finally {
     globalThis.fetch = original;
   }

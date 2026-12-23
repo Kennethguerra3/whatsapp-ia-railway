@@ -183,6 +183,9 @@ export const AJUSTES_POR_DEFECTO = {
   ritmo: 'natural',
   audio_clave: '',
   audio_modelo: 'gemini-3.8-flash',
+  // Quién escucha las notas de voz y mira las imágenes cuando la IA principal
+  // no es la suscripción de Google: agy (suscripción), gemini (clave) o principal.
+  medios: '',
   como_dueno: 'no',
   nombre_dueno: '',
   estilo_dueno: '',

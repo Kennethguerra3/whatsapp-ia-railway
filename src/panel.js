@@ -1,5 +1,5 @@
 import { RELACIONES } from './memoria.js';
-import { usaAgy } from './ia.js';
+import { usaAgy, modoMedios } from './ia.js';
 // HTML del panel. Todo el texto que viene de la base o de WhatsApp pasa por esc().
 export function esc(v) {
   return String(v ?? '')
@@ -387,25 +387,47 @@ ${barraProponer(d, 'estos datos')}
 }
 
 // Inicio de sesión de agy: el servidor muestra el enlace de Google y el dueño pega el código.
-function bloqueCuentaGoogle(d) {
+// Con dentro=true va dentro del formulario de Ajustes: no abre formularios propios
+// (no se pueden anidar) y sus botones mandan a su ruta con formaction.
+function accionesGoogle(d, dentro) {
   const g = d.agy || {};
-  let cuerpo;
+  const boton = (ruta, texto, clase = '') =>
+    dentro
+      ? `<p class="acciones" style="margin-top:12px"><button${clase ? ` class="${clase}"` : ''} formaction="${ruta}" formnovalidate>${texto}</button></p>`
+      : `<form method="post" action="${ruta}"><p class="acciones" style="margin-top:12px"><button${clase ? ` class="${clase}"` : ''}>${texto}</button></p></form>`;
   if (g.instalado === false) {
-    cuerpo = '<p class="error">El programa de Google (agy) no está instalado en el servidor. Vuelve a desplegar el asistente con la última versión.</p>';
-  } else if (g.conectado) {
-    cuerpo = `<p class="ia-estado lista">Sesión abierta. ${esc(g.texto || '')}</p>
-<form method="post" action="/agy/salir"><p class="acciones"><button class="sec">Cerrar sesión</button></p></form>`;
-  } else if (d.agyEnlace) {
-    cuerpo = `<ol class="pasos-google"><li>Abre <a href="${esc(d.agyEnlace)}" target="_blank" rel="noopener">este enlace de Google</a> y entra con la cuenta que tiene tu suscripción.</li>
-<li>Google te muestra un código. Cópialo y pégalo aquí.</li></ol>
-<form method="post" action="/agy/codigo" class="campos"><div class="campo"><label for="codigo_google">Código de Google</label><input type="text" id="codigo_google" name="codigo" autocomplete="off" required maxlength="500"></div>
-<p class="acciones"><button>Conectar mi cuenta</button></p></form>`;
-  } else {
-    cuerpo = `<p style="margin:0;color:var(--suave)">El asistente responde con tu suscripción de Gemini o Antigravity, sin clave. Inicia sesión una vez; la sesión queda guardada en el servidor.</p>
-<form method="post" action="/agy/login"><p class="acciones" style="margin-top:12px"><button>Iniciar sesión con Google</button></p></form>`;
+    return '<p class="error">El programa de Google (agy) no está instalado en el servidor. Vuelve a desplegar el asistente con la última versión.</p>';
   }
+  if (g.conectado) return `<p class="ia-estado lista">Sesión abierta con tu cuenta de Google. ${esc(g.texto || '')}</p>${boton('/agy/salir', 'Cerrar sesión', 'sec')}`;
+  if (d.agyEnlace) {
+    const campo = `<div class="campo"><label for="codigo_google">Código de Google</label><input type="text" id="codigo_google" name="codigo" autocomplete="off"${dentro ? '' : ' required'} maxlength="500"></div>`;
+    return `<ol class="pasos-google"><li>Abre <a href="${esc(d.agyEnlace)}" target="_blank" rel="noopener">este enlace de Google</a> y entra con la cuenta que tiene tu suscripción.</li>
+<li>Google te muestra un código. Cópialo y pégalo aquí.</li></ol>
+${dentro ? `${campo}${boton('/agy/codigo', 'Conectar mi cuenta')}` : `<form method="post" action="/agy/codigo" class="campos">${campo}<p class="acciones"><button>Conectar mi cuenta</button></p></form>`}`;
+  }
+  return `<p class="ia-estado falta" style="margin-top:8px">Falta iniciar sesión con tu cuenta de Google. Hazlo una vez; la sesión queda guardada en el servidor.</p>${boton('/agy/login', 'Iniciar sesión con Google')}`;
+}
+
+function bloqueCuentaGoogle(d) {
+  const cuerpo = `<p style="margin:0;color:var(--suave)">El asistente responde con tu suscripción de Gemini o Antigravity, sin clave.</p>${accionesGoogle(d, false)}`;
   return `<section class="bloque campos" aria-labelledby="t-google" style="margin-bottom:28px"><h2 id="t-google">Tu cuenta de Google</h2>
 ${d.agyError ? `<p class="error" role="alert">${esc(d.agyError)}</p>` : ''}${cuerpo}</section>`;
+}
+
+// Con la suscripción de Google arriba, ella misma escucha y mira: la sección sobra.
+function seccionMedios(d, a) {
+  const modo = modoMedios(a);
+  const opcion = (valor, titulo, texto) =>
+    `<label class="interruptor"><input type="radio" name="medios" value="${valor}"${modo === valor ? ' checked' : ''}><span><strong>${titulo}</strong><span>${texto}</span></span></label>`;
+  return `<details open id="audios"${usaAgy(a) ? ' hidden' : ''}><summary>IA para notas de voz e imágenes</summary>
+<p style="margin:8px 0 12px;color:var(--suave);font-size:.9rem">Gemini escucha las notas de voz y mira las imágenes, y pasa el texto a la IA de arriba, que es la que responde.</p>
+${opcion('agy', 'Mi suscripción de Google (sin clave)', 'Gemini lee con tu suscripción.')}
+<div id="medios-agy"${modo === 'agy' ? '' : ' hidden'}>${accionesGoogle(d, true)}</div>
+${opcion('gemini', 'Una clave de Gemini', 'Clave gratis de aistudio.google.com.')}
+<div id="medios-gemini"${modo === 'gemini' ? '' : ' hidden'}><div class="dos"><div class="campo"><label for="audio_clave">Clave de Gemini</label><input type="password" id="audio_clave" name="audio_clave" autocomplete="off" placeholder="${a.audio_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave de Google AI Studio'}"></div>
+<div class="campo"><label for="audio_modelo">Modelo de Gemini</label><input type="text" id="audio_modelo" name="audio_modelo" value="${esc(a.audio_modelo || 'gemini-3.8-flash')}"></div></div>
+${a.audio_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_audio_clave" value="si"><span><strong>Borrar la clave de Gemini</strong><span>Las notas de voz y las imágenes pasarán a tu suscripción de Google.</span></span></label>' : ''}</div>
+</details>`;
 }
 
 function vistaAjustes(d, ctx) {
@@ -419,9 +441,7 @@ function vistaAjustes(d, ctx) {
 
   return `<div class="cabeza"><h1>Ajustes</h1><p>Qué IA usa el asistente y cómo atiende.</p></div>
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
-${usaAgy(a) ? bloqueCuentaGoogle(d) : `<section class="bloque campos" aria-labelledby="t-sus" style="margin-bottom:28px"><h2 id="t-sus">Usar tu suscripción de Google</h2>
-<p style="margin:0">Ahora el asistente usa <strong>${esc((d.proveedores[a.proveedor] || {}).nombre || 'otro proveedor')}</strong>, que pide clave. Con tu suscripción de Gemini no necesitas ninguna: responde, escucha las notas de voz y mira las imágenes.</p>
-<form method="post" action="/agy/usar"><p class="acciones" style="margin:0"><button>Usar mi suscripción de Google</button></p></form></section>`}
+${usaAgy(a) ? bloqueCuentaGoogle(d) : ''}
 <form method="post" action="/ajustes" class="campos"><input type="hidden" name="vista" value="ajustes"><input type="hidden" name="bot_activo_campo" value="1">
 
 <section class="bloque campos" id="ia" aria-labelledby="t-ia" style="margin-bottom:28px"><h2 id="t-ia">Inteligencia artificial</h2>
@@ -436,12 +456,7 @@ ${usaAgy(a) ? bloqueCuentaGoogle(d) : `<section class="bloque campos" aria-label
 ${modelos}
 ${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_clave" value="si"><span><strong>Borrar la clave guardada</strong><span>El asistente dejará de responder hasta que pegues otra.</span></span></label>' : ''}
 </details>
-<details${a.audio_clave ? ' open' : ''} id="audios"${usaAgy(a) ? ' hidden' : ''}><summary>IA para notas de voz e imágenes (opcional)</summary>
-<p style="margin:8px 0 0;color:var(--suave);font-size:.9rem">${a.audio_clave ? 'Clave de Gemini guardada: Gemini escucha las notas de voz y mira las imágenes, y la respuesta la escribe la IA de arriba.' : 'Pega aquí una clave de Gemini (Google AI Studio) para que Gemini escuche las notas de voz y mire las imágenes, y la IA de arriba solo escriba las respuestas. Útil con Claude o DeepSeek, que no escuchan audios. Sin ella, todo lo hace la IA de arriba. La clave es gratis: entra a aistudio.google.com con tu cuenta de Google y toca «Get API key».'}</p>
-<div class="dos"><div class="campo"><label for="audio_clave">Clave de Gemini</label><input type="password" id="audio_clave" name="audio_clave" autocomplete="off" placeholder="${a.audio_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave de Google AI Studio'}"></div>
-<div class="campo"><label for="audio_modelo">Modelo de Gemini</label><input type="text" id="audio_modelo" name="audio_modelo" value="${esc(a.audio_modelo || 'gemini-3.8-flash')}"></div></div>
-${a.audio_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_audio_clave" value="si"><span><strong>Borrar la clave de Gemini</strong><span>Las notas de voz y las imágenes volverán a la IA de arriba.</span></span></label>' : ''}
-</details></section>
+${seccionMedios(d, a)}</section>
 
 <section class="bloque campos" aria-labelledby="t-neg" style="margin-bottom:28px"><h2 id="t-neg">Cómo atiende</h2>
 ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
@@ -469,7 +484,8 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 }
 
 const SCRIPT_AJUSTES = `const sel=document.getElementById('proveedor'),ayuda=document.getElementById('ayuda-clave');
-sel.addEventListener('change',()=>{const o=sel.selectedOptions[0];document.getElementById('ia_url').value=o.dataset.url||'';document.getElementById('ia_modelo').value=o.dataset.modelo||'';ayuda.textContent=o.dataset.ayuda||'';const agy=sel.value==='agy';document.getElementById('campo-clave').hidden=agy;document.getElementById('audios').hidden=agy;if(sel.value==='otro')document.getElementById('avanzado').open=true;});`;
+sel.addEventListener('change',()=>{const o=sel.selectedOptions[0];document.getElementById('ia_url').value=o.dataset.url||'';document.getElementById('ia_modelo').value=o.dataset.modelo||'';ayuda.textContent=o.dataset.ayuda||'';const agy=sel.value==='agy';document.getElementById('campo-clave').hidden=agy;document.getElementById('audios').hidden=agy;if(sel.value==='otro')document.getElementById('avanzado').open=true;});
+document.querySelectorAll('input[name=medios]').forEach((r)=>r.addEventListener('change',()=>{document.getElementById('medios-agy').hidden=r.value!=='agy';document.getElementById('medios-gemini').hidden=r.value!=='gemini';}));`;
 
 // Sube cada archivo tal cual; el servidor saca el texto y lo divide.
 const SCRIPT_DOCUMENTOS = `const zona=document.getElementById('soltar'),entrada=document.getElementById('archivo'),progreso=document.getElementById('progreso');

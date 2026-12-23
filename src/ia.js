@@ -194,10 +194,24 @@ export function modoAudio(ajustes) {
 // Si hay una clave aparte de Gemini, las notas de voz, imágenes y stickers los
 // entiende Gemini con esa clave; la conversación sigue con la IA principal (por ejemplo, Claude).
 export const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai';
-export function ajustesMedios(ajustes) {
+// Gemini solo convierte las notas de voz y las imágenes en texto; ese texto lo
+// responde la IA principal (Claude u otra). 'agy' = suscripción de Google, sin clave;
+// 'gemini' = clave aparte de Google AI Studio. Si la principal ya es la suscripción,
+// ella misma lee ('principal').
+export function modoMedios(ajustes) {
+  if (usaAgy(ajustes)) return 'principal';
   const clave = String(ajustes.audio_clave || '').trim();
-  if (!clave) return ajustes;
-  return { ...ajustes, ia_url: URL_GEMINI, ia_modelo: String(ajustes.audio_modelo || '').trim() || 'gemini-3.8-flash', ia_clave: clave };
+  if (String(ajustes.medios || '').trim() === 'agy') return 'agy';
+  return clave ? 'gemini' : 'agy';
+}
+
+export function ajustesMedios(ajustes) {
+  const modo = modoMedios(ajustes);
+  if (modo === 'gemini') {
+    return { ...ajustes, ia_url: URL_GEMINI, ia_modelo: String(ajustes.audio_modelo || '').trim() || 'gemini-3.8-flash', ia_clave: String(ajustes.audio_clave).trim() };
+  }
+  if (modo === 'agy') return { ...ajustes, proveedor: 'agy', ia_url: 'agy', ia_modelo: PROVEEDORES.agy.modelo, ia_clave: '' };
+  return ajustes;
 }
 
 export function formatoAudio(mimetype = '') {
@@ -208,8 +222,11 @@ export function formatoAudio(mimetype = '') {
   return 'ogg'; // las notas de voz de WhatsApp son ogg/opus
 }
 
-export async function describirImagen(principales, medio) {
-  const ajustes = ajustesMedios(principales);
+export function describirImagen(principales, medio) {
+  return describirCon(ajustesMedios(principales), medio);
+}
+
+async function describirCon(ajustes, medio) {
   const url = `data:${medio.mimetype || 'image/jpeg'};base64,${medio.base64}`;
   const msg = await llamar(
     ajustes,
@@ -220,8 +237,11 @@ export async function describirImagen(principales, medio) {
 }
 
 // Devuelve la transcripción, o null si el proveedor no escucha audios.
-export async function transcribirAudio(principales, medio) {
-  const ajustes = ajustesMedios(principales);
+export function transcribirAudio(principales, medio) {
+  return transcribirCon(ajustesMedios(principales), medio);
+}
+
+async function transcribirCon(ajustes, medio) {
   const modo = modoAudio(ajustes);
   if (!modo) return null;
   if (modo.tipo === 'transcripcion') {

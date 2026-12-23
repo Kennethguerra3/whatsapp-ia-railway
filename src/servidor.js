@@ -4,7 +4,9 @@ import crypto from 'node:crypto';
 import * as db from './db.js';
 import * as evo from './evolution.js';
 import { procesarEvento, buscarLids } from './bot.js';
-import { PROVEEDORES, responder, listarModelos, completar, usaAgy } from './ia.js';
+import { PROVEEDORES, responder, listarModelos, completar, usaAgy, modoMedios } from './ia.js';
+
+const MEDIOS = ['agy', 'gemini'];
 import * as agy from './agy.js';
 import { leerSitio, armarFicha, textoDePaginas } from './web.js';
 import { proponerAjustes } from './propuesta.js';
@@ -223,7 +225,7 @@ async function datosPanel(extra = {}) {
   const { estado, qr } = await estadoYQR();
   const chats = await db.listarChats(100);
   const documentos = await db.listarDocumentos();
-  const cuentaGoogle = usaAgy(ajustes) ? await agy.estadoSesion().catch((e) => ({ instalado: true, conectado: false, texto: e.message })) : null;
+  const cuentaGoogle = usaAgy(ajustes) || modoMedios(ajustes) === 'agy' ? await agy.estadoSesion().catch((e) => ({ instalado: true, conectado: false, texto: e.message })) : null;
   return { ajustes, estado, qr, chats, documentos, proveedores: PROVEEDORES, instanciaLista, agy: cuentaGoogle, ...extra };
 }
 
@@ -381,6 +383,7 @@ async function manejar(req, res) {
     const claveAudio = (form.get('audio_clave') || '').trim();
     if (claveAudio) cambios.audio_clave = claveAudio.slice(0, 300);
     if (form.get('borrar_audio_clave') === 'si') cambios.audio_clave = '';
+    if (MEDIOS.includes(form.get('medios'))) cambios.medios = form.get('medios');
     if (form.has('audio_modelo')) cambios.audio_modelo = form.get('audio_modelo').trim().slice(0, 80) || 'gemini-3.8-flash';
     const p = PROVEEDORES[cambios.proveedor];
     if (cambios.proveedor === 'agy') {
@@ -436,6 +439,8 @@ async function manejar(req, res) {
   }
 
   if (ruta === '/agy/login') {
+    // Desde la sección de notas de voz: quien toca este botón eligió la suscripción.
+    if (form.get('medios') === 'agy') await db.guardarAjustes({ medios: 'agy' });
     try {
       const { enlace } = await agy.iniciarSesion();
       return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'ajustes', agyEnlace: enlace })));
