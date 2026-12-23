@@ -173,13 +173,13 @@ export const AJUSTES_POR_DEFECTO = {
   bot_activo: 'si',
   proveedor: 'gemini',
   ia_url: 'https://generativelanguage.googleapis.com/v1beta/openai',
-  ia_modelo: 'gemini-2.5-flash',
+  ia_modelo: 'gemini-3.8-flash',
   ia_clave: '',
   mensaje_derivar: 'Te paso con una persona de nuestro equipo. En breve te atienden.',
   minutos_pausa: '30',
   ritmo: 'natural',
   audio_clave: '',
-  audio_modelo: 'gemini-2.5-flash',
+  audio_modelo: 'gemini-3.8-flash',
   como_dueno: 'no',
   nombre_dueno: '',
   estilo_dueno: '',
@@ -189,6 +189,17 @@ export async function leerAjustes() {
   const { rows } = await pool.query('SELECT clave, valor FROM asistente.ajustes');
   const a = { ...AJUSTES_POR_DEFECTO };
   for (const r of rows) a[r.clave] = r.valor;
+  return actualizarModelos(a);
+}
+
+// Google apagó estos modelos: lo que llega a ellos se desvía a otro y puede
+// fallar. Si una instalación los tenía guardados, se usa el modelo vigente.
+const MODELOS_APAGADOS = { 'gemini-2.5-flash': 'gemini-3.8-flash' };
+export function actualizarModelos(a) {
+  for (const k of ['ia_modelo', 'audio_modelo']) {
+    const nuevo = MODELOS_APAGADOS[String(a[k] || '').trim().toLowerCase()];
+    if (nuevo) a[k] = nuevo;
+  }
   return a;
 }
 

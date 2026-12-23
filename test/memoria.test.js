@@ -46,6 +46,7 @@ test('apaga el razonamiento solo donde Gemini lo permite', () => {
   assert.equal(esfuerzoRapido({ ia_url: g, ia_modelo: 'gemini-2.5-flash' }), 'none');
   assert.equal(esfuerzoRapido({ ia_url: g, ia_modelo: 'gemini-2.5-flash-lite' }), 'none');
   assert.equal(esfuerzoRapido({ ia_url: g, ia_modelo: 'gemini-3-flash' }), 'low');
+  assert.equal(esfuerzoRapido({ ia_url: g, ia_modelo: 'gemini-3.8-flash' }), 'low');
   assert.equal(esfuerzoRapido({ ia_url: g, ia_modelo: 'gemini-2.5-pro' }), null);
   assert.equal(esfuerzoRapido({ ia_url: 'https://api.openai.com/v1', ia_modelo: 'gpt-4.1-mini' }), null);
 });
@@ -144,7 +145,7 @@ test('ajustesMedios: con clave de Gemini aparte, los audios van a Gemini y lo de
   const a = ajustesMedios({ ...claude, audio_clave: ' k-gem ', audio_modelo: '' });
   assert.equal(a.ia_url, URL_GEMINI);
   assert.equal(a.ia_clave, 'k-gem');
-  assert.equal(a.ia_modelo, 'gemini-2.5-flash');
+  assert.equal(a.ia_modelo, 'gemini-3.8-flash');
   assert.deepEqual(modoAudio(a), { tipo: 'chat' });
   assert.equal(ajustesMedios({ ...claude, audio_clave: 'k', audio_modelo: 'gemini-otro' }).ia_modelo, 'gemini-otro');
 });
@@ -167,7 +168,7 @@ test('transcribirAudio: con Claude y clave de Gemini, llama a Gemini con input_a
     assert.equal(llamadas[0].url, `${URL_GEMINI}/chat/completions`);
     assert.equal(llamadas[0].op.headers.Authorization, 'Bearer g');
     const cuerpo = JSON.parse(llamadas[0].op.body);
-    assert.equal(cuerpo.model, 'gemini-2.5-flash');
+    assert.equal(cuerpo.model, 'gemini-3.8-flash');
     assert.equal(cuerpo.messages[0].content[1].type, 'input_audio');
     assert.equal(cuerpo.messages[0].content[1].input_audio.format, 'ogg');
   } finally {
@@ -195,4 +196,14 @@ test('describirImagen: con clave de Gemini, la imagen la mira Gemini; sin ella, 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('actualizarModelos: cambia el modelo apagado de Gemini por el vigente y respeta los demás', async () => {
+  const { actualizarModelos } = await import('../src/db.js');
+  const a = actualizarModelos({ ia_modelo: 'gemini-2.5-flash', audio_modelo: ' Gemini-2.5-Flash ' });
+  assert.equal(a.ia_modelo, 'gemini-3.8-flash');
+  assert.equal(a.audio_modelo, 'gemini-3.8-flash');
+  const b = actualizarModelos({ ia_modelo: 'gemini-2.5-flash-lite', audio_modelo: 'claude-x' });
+  assert.equal(b.ia_modelo, 'gemini-2.5-flash-lite');
+  assert.equal(b.audio_modelo, 'claude-x');
 });

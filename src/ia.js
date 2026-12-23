@@ -4,7 +4,7 @@
 import { bloqueContacto, bloqueComoDueno } from './memoria.js';
 
 export const PROVEEDORES = {
-  gemini: { nombre: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modelo: 'gemini-2.5-flash' },
+  gemini: { nombre: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modelo: 'gemini-3.8-flash' },
   openai: { nombre: 'OpenAI', url: 'https://api.openai.com/v1', modelo: 'gpt-4.1-mini' },
   anthropic: { nombre: 'Anthropic (Claude)', url: 'https://api.anthropic.com/v1', modelo: 'claude-haiku-4-5' },
   deepseek: { nombre: 'DeepSeek', url: 'https://api.deepseek.com/v1', modelo: 'deepseek-chat' },
@@ -78,8 +78,8 @@ const HERRAMIENTAS = [
 ];
 
 // Para chatear no hace falta que el modelo "piense" antes de responder: con
-// Gemini 2.5 Flash eso suma varios segundos. En 2.5 Flash se apaga; en Gemini 3
-// no se puede apagar y se deja en lo mínimo.
+// Gemini eso suma varios segundos. En los 2.5 se apaga; en Gemini 3 y 4 no se
+// puede apagar y se deja en "low" (3.8 Flash no acepta "minimal").
 export function esfuerzoRapido(ajustes) {
   const url = String(ajustes.ia_url || '');
   const modelo = String(ajustes.ia_modelo || '').toLowerCase();
@@ -183,7 +183,7 @@ export const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/open
 export function ajustesMedios(ajustes) {
   const clave = String(ajustes.audio_clave || '').trim();
   if (!clave) return ajustes;
-  return { ...ajustes, ia_url: URL_GEMINI, ia_modelo: String(ajustes.audio_modelo || '').trim() || 'gemini-2.5-flash', ia_clave: clave };
+  return { ...ajustes, ia_url: URL_GEMINI, ia_modelo: String(ajustes.audio_modelo || '').trim() || 'gemini-3.8-flash', ia_clave: clave };
 }
 
 export function formatoAudio(mimetype = '') {

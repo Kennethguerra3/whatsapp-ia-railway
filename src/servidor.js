@@ -379,7 +379,7 @@ async function manejar(req, res) {
     const claveAudio = (form.get('audio_clave') || '').trim();
     if (claveAudio) cambios.audio_clave = claveAudio.slice(0, 300);
     if (form.get('borrar_audio_clave') === 'si') cambios.audio_clave = '';
-    if (form.has('audio_modelo')) cambios.audio_modelo = form.get('audio_modelo').trim().slice(0, 80) || 'gemini-2.5-flash';
+    if (form.has('audio_modelo')) cambios.audio_modelo = form.get('audio_modelo').trim().slice(0, 80) || 'gemini-3.8-flash';
     const p = PROVEEDORES[cambios.proveedor];
     if (p && p.url && !cambios.ia_url) cambios.ia_url = p.url;
     if (p && p.modelo && !cambios.ia_modelo) cambios.ia_modelo = p.modelo;
