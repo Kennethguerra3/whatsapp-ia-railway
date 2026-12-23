@@ -83,8 +83,16 @@ async function datosPanel(extra = {}) {
   } catch {
     estado = 'sin-evolution';
   }
+  let qr = null;
+  if (estado !== 'open' && estado !== 'sin-evolution') {
+    try {
+      qr = await evo.pedirQR();
+    } catch {
+      qr = null;
+    }
+  }
   const chats = await db.listarChats(100);
-  return { ajustes, estado, chats, proveedores: PROVEEDORES, instanciaLista, ...extra };
+  return { ajustes, estado, qr, chats, proveedores: PROVEEDORES, instanciaLista, ...extra };
 }
 
 async function manejar(req, res) {

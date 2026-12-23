@@ -77,7 +77,7 @@ export function paginaPanel(d) {
   const cuerpo = `
 <section id="conexion"><h2>1. Conecta tu WhatsApp</h2>
 <p id="estado">${textoEstado(d.estado)}</p>
-<div id="qr"></div>
+<div id="qr">${d.qr?.base64 && String(d.qr.base64).startsWith('data:image/') ? `<img alt="Código QR de WhatsApp" src="${esc(d.qr.base64)}">` : ''}</div>
 <p><small>En tu celular: WhatsApp → Dispositivos vinculados → Vincular un dispositivo, y escanea el código. Usa un número de tu negocio: este servicio usa WhatsApp Web, no la API oficial de Meta.</small></p>
 ${d.estado === 'open' ? '<form method="post" action="/desconectar" onsubmit="return confirm(\'¿Desconectar este WhatsApp?\')"><button class="sec">Desconectar WhatsApp</button></form>' : ''}
 ${d.instanciaLista ? '' : '<p class="aviso">Preparando la conexión con Evolution API...</p>'}
@@ -120,13 +120,13 @@ ${filas ? `<table><thead><tr><th>Cliente</th><th>Quién atiende</th><th>Último 
 const sel=document.getElementById('proveedor');
 sel.addEventListener('change',()=>{const o=sel.selectedOptions[0];if(o.dataset.url!==undefined){document.getElementById('ia_url').value=o.dataset.url;document.getElementById('ia_modelo').value=o.dataset.modelo;}});
 async function verQR(){
-  try{const r=await fetch('/qr.json',{cache:'no-store'});const d=await r.json();const qr=document.getElementById('qr');
+  try{const r=await fetch(location.origin+'/qr.json',{cache:'no-store',credentials:'same-origin'});const d=await r.json();const qr=document.getElementById('qr');
     if(d.estado==='open'){if(qr.innerHTML){location.reload();}return;}
-    if(d.qr&&d.qr.base64){qr.innerHTML='<img alt="Código QR de WhatsApp" src="'+d.qr.base64.replace(/"/g,'')+'">';}
+    if(d.qr&&d.qr.base64&&d.qr.base64.indexOf('data:image/')===0){qr.innerHTML='<img alt="Código QR de WhatsApp" src="'+d.qr.base64.replace(/"/g,'')+'">';}
   }catch(e){}
   setTimeout(verQR,15000);
 }
-${d.estado === 'open' ? '' : 'verQR();'}
+${d.estado === 'open' ? '' : 'setTimeout(verQR,15000);'}
 </script>`;
   return marco(a.nombre_negocio || 'Panel', cuerpo);
 }
