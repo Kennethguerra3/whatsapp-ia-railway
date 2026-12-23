@@ -57,6 +57,48 @@ export function jidDelChat(key = {}) {
   return jid;
 }
 
+// Si un mensaje trae el @lid y el teléfono del mismo contacto (en cualquier campo
+// de key), devuelve el par para unir los dos chats. Evolution suele mandar el
+// teléfono en remoteJid y el @lid en remoteJidAlt en los mensajes que envía el dueño.
+export function parLidTelefono(key = {}) {
+  const valores = [key.remoteJid, key.remoteJidAlt, key.senderPn, key.senderLid]
+    .filter((v) => typeof v === 'string')
+    .map((v) => v.replace(/:\d+(?=@)/, ''));
+  const lid = valores.find((v) => v.endsWith('@lid'));
+  const telefono = valores.find((v) => v.endsWith('@s.whatsapp.net'));
+  return lid && telefono ? { lid, telefono } : null;
+}
+
+const aliasConocidos = new Map();
+
+// Teléfono del chat si se conoce; si no, el @lid tal cual.
+async function jidCanonico(key) {
+  let jid = jidDelChat(key);
+  const par = parLidTelefono(key);
+  if (par && aliasConocidos.get(par.lid) !== par.telefono) {
+    try {
+      const r = await db.unirAlias(par.lid, par.telefono);
+      aliasConocidos.set(par.lid, par.telefono);
+      if (r.unido) console.log(`Chat ${par.lid.slice(-4)} unido con su número ${par.telefono.split('@')[0].slice(-4)}`);
+    } catch (e) {
+      console.error('No se pudo unir el @lid con su número:', e.message);
+    }
+  }
+  if (jid.endsWith('@lid')) {
+    const tel = aliasConocidos.get(jid) || (await db.telefonoDeLid(jid).catch(() => null));
+    if (tel) {
+      aliasConocidos.set(jid, tel);
+      jid = tel;
+    }
+  }
+  return jid;
+}
+
+// Destino para Evolution: el número a secas, o el @lid completo (Evolution lo acepta así).
+export function destinoDe(jid) {
+  return jid.endsWith('@lid') ? jid : jid.split('@')[0];
+}
+
 export function esChatIgnorable(jid) {
   return !jid || jid.endsWith('@g.us') || jid.endsWith('@broadcast') || jid.endsWith('@newsletter') || jid === 'status@broadcast';
 }
@@ -66,8 +108,8 @@ export async function procesarEvento(evento) {
   if (tipo !== 'messages.upsert') return { ignorado: 'evento' };
   const datos = evento.data || {};
   const key = datos.key || {};
-  const jid = jidDelChat(key);
-  if (esChatIgnorable(jid)) return { ignorado: 'chat' };
+  if (esChatIgnorable(jidDelChat(key))) return { ignorado: 'chat' };
+  const jid = await jidCanonico(key);
 
   let texto = textoDelMensaje(datos.message);
   if (!texto) {
@@ -150,7 +192,7 @@ export async function responderChat(jid) {
       console.log(`Chat ${jid} derivado a una persona: ${r.motivo || '(sin motivo)'}`);
     }
     if (!texto) return { estado: 'sin-texto' };
-    const id = await evo.enviarTexto(jid.split('@')[0], texto);
+    const id = await evo.enviarTexto(destinoDe(jid), texto);
     await db.marcarEnviado(id);
     await db.guardarMensaje(jid, 'bot', texto);
     console.log(`Respondido ${jid.split('@')[0].slice(-4)} en ${Date.now() - inicio} ms (IA ${msIA} ms)`);

@@ -60,6 +60,10 @@ export async function prepararBase() {
       importado boolean NOT NULL DEFAULT false,
       actualizado timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS asistente.alias (
+      lid text PRIMARY KEY,
+      telefono text NOT NULL
+    );
   `);
 }
 
@@ -200,6 +204,64 @@ export async function guardarAjustes(cambios) {
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// ---------- Mismo contacto con dos identificadores ----------
+// WhatsApp a veces nombra a un contacto por su teléfono (@s.whatsapp.net) y a veces
+// por un identificador privado (@lid). Cuando un mensaje trae los dos, se anota el par
+// y lo guardado con el @lid pasa al chat del teléfono, para que no salgan dos chats.
+
+export async function telefonoDeLid(lid) {
+  const { rows } = await pool.query('SELECT telefono FROM asistente.alias WHERE lid = $1', [lid]);
+  return rows[0]?.telefono || null;
+}
+
+export async function unirAlias(lid, telefono) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const previo = await client.query(
+      `INSERT INTO asistente.alias (lid, telefono) VALUES ($1, $2)
+       ON CONFLICT (lid) DO UPDATE SET telefono = EXCLUDED.telefono
+       RETURNING (xmax = 0) AS nuevo`,
+      [lid, telefono],
+    );
+    const { rowCount } = await client.query('SELECT 1 FROM asistente.chats WHERE jid = $1', [lid]);
+    if (rowCount) {
+      await client.query(
+        `INSERT INTO asistente.chats (jid, nombre, estado, pausado_hasta, actualizado)
+           SELECT $2, nombre, estado, pausado_hasta, actualizado FROM asistente.chats WHERE jid = $1
+         ON CONFLICT (jid) DO UPDATE SET
+           nombre = COALESCE(asistente.chats.nombre, EXCLUDED.nombre),
+           estado = CASE WHEN asistente.chats.estado = 'bot' THEN EXCLUDED.estado ELSE asistente.chats.estado END,
+           pausado_hasta = GREATEST(asistente.chats.pausado_hasta, EXCLUDED.pausado_hasta),
+           actualizado = GREATEST(asistente.chats.actualizado, EXCLUDED.actualizado)`,
+        [lid, telefono],
+      );
+      await client.query('DELETE FROM asistente.chats WHERE jid = $1', [lid]);
+    }
+    await client.query('UPDATE asistente.mensajes SET jid = $2 WHERE jid = $1', [lid, telefono]);
+    await client.query(
+      `INSERT INTO asistente.contactos (jid, relacion, relacion_fija, resumen, resumido_hasta, importado)
+         SELECT $2, relacion, relacion_fija, resumen, resumido_hasta, importado FROM asistente.contactos WHERE jid = $1
+       ON CONFLICT (jid) DO UPDATE SET
+         relacion = CASE WHEN asistente.contactos.relacion_fija OR asistente.contactos.relacion <> ''
+                         THEN asistente.contactos.relacion ELSE EXCLUDED.relacion END,
+         relacion_fija = asistente.contactos.relacion_fija OR EXCLUDED.relacion_fija,
+         resumen = CASE WHEN asistente.contactos.resumen = '' THEN EXCLUDED.resumen ELSE asistente.contactos.resumen END,
+         resumido_hasta = LEAST(asistente.contactos.resumido_hasta, EXCLUDED.resumido_hasta),
+         actualizado = now()`,
+      [lid, telefono],
+    );
+    await client.query('DELETE FROM asistente.contactos WHERE jid = $1', [lid]);
+    await client.query('COMMIT');
+    return { nuevo: Boolean(previo.rows[0]?.nuevo), unido: rowCount > 0 };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
     client.release();

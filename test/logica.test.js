@@ -46,3 +46,19 @@ test('convierte markdown al formato de WhatsApp', () => {
 test('el panel escapa HTML', () => {
   assert.equal(esc('<img onerror="x">'), '&lt;img onerror=&quot;x&quot;&gt;');
 });
+
+test('parLidTelefono y destinoDe: une @lid con su número', async () => {
+  const { parLidTelefono, destinoDe } = await import('../src/bot.js');
+  assert.deepEqual(parLidTelefono({ remoteJid: '51999@s.whatsapp.net', remoteJidAlt: '58033682022546@lid' }), {
+    lid: '58033682022546@lid',
+    telefono: '51999@s.whatsapp.net',
+  });
+  assert.deepEqual(parLidTelefono({ remoteJid: '58033682022546@lid', senderPn: '51999:3@s.whatsapp.net' }), {
+    lid: '58033682022546@lid',
+    telefono: '51999@s.whatsapp.net',
+  });
+  assert.equal(parLidTelefono({ remoteJid: '58033682022546@lid' }), null);
+  assert.equal(parLidTelefono({ remoteJid: '51999@s.whatsapp.net', remoteJidAlt: '51999@s.whatsapp.net' }), null);
+  assert.equal(destinoDe('58033682022546@lid'), '58033682022546@lid');
+  assert.equal(destinoDe('51999@s.whatsapp.net'), '51999');
+});
