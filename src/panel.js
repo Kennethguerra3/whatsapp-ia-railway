@@ -161,6 +161,13 @@ button.borrar:hover{border-color:var(--rojo-f);background:var(--rojo-f)}
 .formulario-entrar button{width:100%;padding:12px 18px;margin-top:6px}
 .formulario-entrar .error{margin:0 0 16px}
 @media(max-width:760px){.entrar{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.entrar .lado{padding:24px 22px;gap:16px}.entrar .muestra{display:none}.entrar .lema{font-size:1.35rem;max-width:none}.ingreso{padding:28px 22px;align-items:flex-start}}
+.proponer{border-left:4px solid var(--miel);background:var(--blanco);border-radius:0 10px 10px 0;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.proponer.sin-docs{display:none}
+.proponer p{margin:0;flex:1 1 260px}
+.proponer .estado-proponer{flex-basis:100%;font-size:.92rem;color:var(--suave)}
+.proponer .estado-proponer:empty{display:none}
+.proponer .estado-proponer.error{color:var(--rojo)}
+.propuesto{border-color:var(--miel)!important;background:#FFF8E6!important}
 .salir{margin:0}
 .salir button{background:transparent;color:#EAF3EE;border:1px solid rgba(255,255,255,.3);padding:6px 12px;font-size:.88rem;font-weight:400}
 .salir button:hover{background:var(--botella2)}
@@ -285,6 +292,14 @@ ${filas ? `<ul class="lista">${filas}</ul>` : '<p class="vacio">Aquí verás cad
 </section>${desvincular}`;
 }
 
+// Franja para que la IA llene los campos con lo que ya sabe. Oculta si no hay documentos
+// (la lectura de la web la muestra al terminar).
+function barraProponer(d, que) {
+  const hay = (d.documentos || []).length > 0;
+  return `<div class="proponer${hay ? '' : ' sin-docs'}"><p><strong>La IA ya tiene información de tu negocio.</strong> Puede llenar ${esc(que)} por ti; tú revisas y guardas.</p>
+<button type="button" class="sec boton-proponer">Llenar con lo que sabe la IA</button><p class="estado-proponer" role="status" aria-live="polite"></p></div>`;
+}
+
 function vistaConocimiento(d, ctx) {
   const { a } = ctx;
   const docs = d.documentos || [];
@@ -317,6 +332,7 @@ ${filas ? `<ul class="lista">${filas}</ul>` : ''}
 <form method="post" action="/ajustes" class="campos bloque"><input type="hidden" name="vista" value="conocimiento">
 <div><h2>Lo esencial del negocio</h2>
 <p class="bajada" style="margin:4px 0 0">Lo que el asistente debe tener siempre a mano, aunque no esté en un documento.</p></div>
+${barraProponer(d, 'estos datos')}
 <div class="campo"><label for="informacion">Productos, precios, dirección, delivery y formas de pago</label>
 <textarea class="grande" id="informacion" name="informacion" maxlength="30000" placeholder="Pollo a la brasa: 1/4 S/ 18, 1/2 S/ 32, entero S/ 60.&#10;Delivery a Miraflores y San Isidro: S/ 5.&#10;Pagos: Yape, Plin y efectivo.&#10;Dirección: Av. Larco 123, Miraflores.">${esc(a.informacion)}</textarea></div>
 <div class="campo"><label for="horario">Horario de atención</label><textarea id="horario" name="horario" maxlength="1000" placeholder="Lunes a sábado de 12:00 a 22:00. Domingo cerrado.">${esc(a.horario)}</textarea></div>
@@ -351,6 +367,7 @@ ${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="
 </details></section>
 
 <section class="bloque campos" aria-labelledby="t-neg" style="margin-bottom:28px"><h2 id="t-neg">Cómo atiende</h2>
+${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 <label class="interruptor"><input type="checkbox" name="bot_activo" value="si"${a.bot_activo === 'si' ? ' checked' : ''}><span><strong>El asistente responde a los clientes</strong><span>Apágalo para que no conteste a nadie; los mensajes se siguen guardando.</span></span></label>
 <div class="dos"><div class="campo"><label for="nombre_negocio">Nombre del negocio</label><input type="text" id="nombre_negocio" name="nombre_negocio" value="${esc(a.nombre_negocio)}" maxlength="120"></div>
 <div class="campo"><label for="minutos_pausa">Minutos de pausa cuando respondes tú</label><input type="number" id="minutos_pausa" name="minutos_pausa" min="0" max="1440" value="${esc(a.minutos_pausa)}"></div></div>
@@ -386,6 +403,25 @@ entrada.addEventListener('change',()=>subir([...entrada.files]));
 zona.addEventListener('drop',e=>subir([...e.dataTransfer.files]));`;
 
 // Leer la web: el servidor recorre el sitio y la IA arma la ficha; se muestra para revisarla.
+const SCRIPT_PROPONER = `async function proponer(b){
+  const caja=b.closest('.proponer'),est=caja.querySelector('.estado-proponer');
+  caja.classList.remove('sin-docs');b.disabled=true;est.className='estado-proponer';
+  est.textContent='La IA está leyendo tus documentos. Puede tardar unos segundos…';
+  try{
+    const r=await fetch('/proponer',{method:'POST',credentials:'same-origin'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'No se pudo armar la propuesta');
+    let n=0;
+    for(const[k,v]of Object.entries(d.propuesta||{})){const c=document.getElementById(k);if(c&&c.form===b.form){c.value=v;c.classList.add('propuesto');n++;}}
+    est.textContent=n?'Listo: llené '+n+' campo'+(n===1?'':'s')+' (marcados en amarillo). Revísalos y pulsa Guardar cambios. Si no te convencen, recarga la página sin guardar.':'La IA no encontró datos para estos campos en tus documentos.';
+    const primero=b.form&&b.form.querySelector('.propuesto');if(primero)primero.focus({preventScroll:true});
+  }catch(e){est.className='estado-proponer error';est.textContent=e.message;}
+  b.disabled=false;
+}
+document.querySelectorAll('.boton-proponer').forEach(b=>b.addEventListener('click',()=>proponer(b)));
+document.addEventListener('input',e=>e.target.classList&&e.target.classList.remove('propuesto'));
+window.proponerDesdeWeb=()=>{const b=document.querySelector('.boton-proponer');if(b){b.closest('.proponer').scrollIntoView({behavior:'smooth',block:'center'});proponer(b);}};`;
+
 const SCRIPT_WEB = `const formWeb=document.getElementById('form-web'),salida=document.getElementById('resultado-web'),botonWeb=document.getElementById('boton-web');
 function escWeb(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 formWeb.addEventListener('submit',async e=>{
@@ -400,6 +436,7 @@ formWeb.addEventListener('submit',async e=>{
     if(d.ficha)h+='<pre>'+escWeb(d.ficha)+'</pre>';
     h+='<p style="margin-top:12px"><a href="/?ver=conocimiento&documento=1">Listo, ver mis documentos</a></p></div>';
     salida.innerHTML=h;
+    if(d.ficha&&window.proponerDesdeWeb)window.proponerDesdeWeb();
   }catch(err){salida.innerHTML='<p id="progreso" class="mal">'+escWeb(err.message)+'</p>';}
   botonWeb.disabled=false;
 });`;
@@ -449,8 +486,8 @@ export function paginaPanel(d) {
   const guardadoInicio = vista === 'inicio' && d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : '';
 
   const scripts = [
-    vista === 'ajustes' ? SCRIPT_AJUSTES : '',
-    vista === 'conocimiento' ? SCRIPT_DOCUMENTOS + '\n' + SCRIPT_WEB : '',
+    vista === 'ajustes' ? SCRIPT_AJUSTES + '\n' + SCRIPT_PROPONER : '',
+    vista === 'conocimiento' ? SCRIPT_DOCUMENTOS + '\n' + SCRIPT_PROPONER + '\n' + SCRIPT_WEB : '',
     ctx.conectado ? '' : SCRIPT_QR,
   ].join('\n');
 

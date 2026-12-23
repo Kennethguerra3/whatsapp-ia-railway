@@ -6,6 +6,7 @@ import * as evo from './evolution.js';
 import { procesarEvento } from './bot.js';
 import { PROVEEDORES, responder, listarModelos, completar } from './ia.js';
 import { leerSitio, armarFicha, textoDePaginas } from './web.js';
+import { proponerAjustes } from './propuesta.js';
 import { paginaPanel, paginaMensaje, paginaEntrar } from './panel.js';
 import * as docs from './documentos.js';
 
@@ -337,6 +338,16 @@ async function manejar(req, res) {
       return json(400, { error: e.message });
     } finally {
       leyendoWeb = false;
+    }
+  }
+
+  if (ruta === '/proponer') {
+    const json = (codigo, cuerpo) => enviar(res, codigo, JSON.stringify(cuerpo), 'application/json; charset=utf-8');
+    try {
+      const propuesta = await proponerAjustes(completar, await db.leerAjustes(), await db.documentosCompletos());
+      return json(200, { propuesta });
+    } catch (e) {
+      return json(400, { error: e.message });
     }
   }
 

@@ -19,6 +19,11 @@ http.createServer((req, res) => {
       const precio = /Pollo entero: S\/ 60/.test(b.messages[1].content) ? '- Pollo entero: S/ 60' : '- (sin precios)';
       return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '# Pollería Doña Rosa\n## Precios y planes\n' + precio } }] }));
     }
+    if (!b.tools && /configuración de un asistente de WhatsApp/.test(b.messages[0].content)) {
+      const hay = /Pollo entero: S\/ 60/.test(b.messages[1].content);
+      const p = { nombre_negocio: 'Pollería Doña Rosa', informacion: hay ? '- Pollo entero: S/ 60' : '', horario: '', instrucciones: 'Eres el asistente de Pollería Doña Rosa.', mensaje_derivar: 'Te paso con una persona del equipo.' };
+      return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '```json\n' + JSON.stringify(p) + '\n```' } }] }));
+    }
     const ultimo = b.messages.filter((m) => m.role === 'user').pop()?.content || '';
     const sistema = b.messages[0].content;
     const msg = /persona|humano/i.test(ultimo)
