@@ -70,4 +70,5 @@ test('lidDeResultado: lee el lid que devuelve whatsappNumbers', async () => {
   assert.equal(lidDeResultado({ lid: '58033682022546:12@lid' }), '58033682022546@lid');
   assert.equal(lidDeResultado({ lid: '51999@s.whatsapp.net' }), null);
   assert.equal(lidDeResultado({ exists: true }), null);
+  assert.equal(lidDeResultado({ lid: 'lid' }), null);
 });

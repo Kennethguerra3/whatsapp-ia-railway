@@ -24,3 +24,11 @@ Railway las muestra al desplegar. Solo hace falta describir las que la persona p
 | asistente | `DATABASE_URL` | Conexión a PostgreSQL. No la cambies. |
 | Evolution API | `AUTHENTICATION_API_KEY` | Clave interna de Evolution API. Se genera al azar. |
 | Evolution API | `TZ` | Zona horaria de Evolution API. Usa la misma que el asistente. |
+
+## Variable nueva de Evolution API
+
+Agrégala en el servicio **Evolution API** de la plantilla:
+
+| Variable | Valor | Por qué |
+|---|---|---|
+| `LOG_LEVEL` | `ERROR,WARN` | Con el valor por defecto, Evolution escribe en el registro cada mensaje completo y la cabecera `apikey`. Así llenaba el límite de 500 líneas por segundo de Railway y dejaba la clave a la vista de quien lea los registros. |

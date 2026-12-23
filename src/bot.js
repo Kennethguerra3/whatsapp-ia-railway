@@ -114,7 +114,10 @@ async function jidCanonico(key) {
 export function lidDeResultado(r = {}) {
   const lid = typeof r.lid === 'string' ? r.lid.replace(/:\d+(?=@)/, '') : '';
   if (!lid) return null;
-  return lid.includes('@') ? (lid.endsWith('@lid') ? lid : null) : `${lid.replace(/\D/g, '')}@lid`;
+  if (lid.includes('@')) return lid.endsWith('@lid') ? lid : null;
+  // Evolution responde lid: 'lid' (sin número) cuando solo sabe que es un @lid.
+  const digitos = lid.replace(/\D/g, '');
+  return digitos ? `${digitos}@lid` : null;
 }
 
 let buscando = null;
@@ -278,7 +281,11 @@ function programarRespuesta(jid) {
     jid,
     setTimeout(() => {
       temporizadores.delete(jid);
-      responderChat(jid).catch((e) => console.error(`Error respondiendo a ${jid}:`, e.message));
+      responderChat(jid).catch((e) => {
+        // Evolution explica el rechazo en el cuerpo de la respuesta: sin eso no se sabe por qué falló.
+        const detalle = e.datos?.response ? ` ${JSON.stringify(e.datos.response).slice(0, 300)}` : '';
+        console.error(`Error respondiendo a ${jid}: ${e.message}${detalle}`);
+      });
     }, ESPERA_MS),
   );
 }
