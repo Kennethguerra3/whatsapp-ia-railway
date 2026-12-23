@@ -51,6 +51,15 @@ export async function prepararBase() {
     );
     CREATE INDEX IF NOT EXISTS fragmentos_busqueda ON asistente.fragmentos USING gin (busqueda);
     CREATE INDEX IF NOT EXISTS fragmentos_doc ON asistente.fragmentos (doc_id, n);
+    CREATE TABLE IF NOT EXISTS asistente.contactos (
+      jid text PRIMARY KEY,
+      relacion text NOT NULL DEFAULT '',
+      relacion_fija boolean NOT NULL DEFAULT false,
+      resumen text NOT NULL DEFAULT '',
+      resumido_hasta bigint NOT NULL DEFAULT 0,
+      importado boolean NOT NULL DEFAULT false,
+      actualizado timestamptz NOT NULL DEFAULT now()
+    );
   `);
 }
 
@@ -164,6 +173,9 @@ export const AJUSTES_POR_DEFECTO = {
   ia_clave: '',
   mensaje_derivar: 'Te paso con una persona de nuestro equipo. En breve te atienden.',
   minutos_pausa: '30',
+  como_dueno: 'no',
+  nombre_dueno: '',
+  estilo_dueno: '',
 };
 
 export async function leerAjustes() {
@@ -249,11 +261,67 @@ export async function historial(jid, limite = 20) {
 export async function listarChats(limite = 100) {
   const { rows } = await pool.query(
     `SELECT c.jid, c.nombre, c.estado, c.pausado_hasta, c.actualizado,
+            coalesce(k.relacion, '') AS relacion, coalesce(k.resumen, '') AS resumen,
             (SELECT texto FROM asistente.mensajes m WHERE m.jid = c.jid ORDER BY id DESC LIMIT 1) AS ultimo
-       FROM asistente.chats c ORDER BY c.actualizado DESC LIMIT $1`,
+       FROM asistente.chats c LEFT JOIN asistente.contactos k ON k.jid = c.jid
+      ORDER BY c.actualizado DESC LIMIT $1`,
     [limite],
   );
   return rows;
+}
+
+// ---------- Memoria por contacto ----------
+
+export async function leerContacto(jid) {
+  const { rows } = await pool.query(
+    `SELECT k.jid, c.nombre, k.relacion, k.relacion_fija, k.resumen, k.resumido_hasta, k.importado
+       FROM asistente.contactos k LEFT JOIN asistente.chats c ON c.jid = k.jid WHERE k.jid = $1`,
+    [jid],
+  );
+  return rows[0] || null;
+}
+
+// Guarda lo que resumió la IA. La relación elegida a mano en el panel no se pisa.
+export async function guardarMemoria(jid, { relacion, resumen }, hastaId, importado = false) {
+  await pool.query(
+    `INSERT INTO asistente.contactos (jid, relacion, resumen, resumido_hasta, importado) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (jid) DO UPDATE SET
+       relacion = CASE WHEN asistente.contactos.relacion_fija OR EXCLUDED.relacion = '' THEN asistente.contactos.relacion ELSE EXCLUDED.relacion END,
+       resumen = EXCLUDED.resumen,
+       resumido_hasta = GREATEST(asistente.contactos.resumido_hasta, EXCLUDED.resumido_hasta),
+       importado = asistente.contactos.importado OR EXCLUDED.importado,
+       actualizado = now()`,
+    [jid, relacion || '', resumen || '', hastaId || 0, importado],
+  );
+}
+
+export async function fijarRelacion(jid, relacion) {
+  await pool.query(
+    `INSERT INTO asistente.contactos (jid, relacion, relacion_fija) VALUES ($1, $2, $3)
+     ON CONFLICT (jid) DO UPDATE SET relacion = EXCLUDED.relacion, relacion_fija = EXCLUDED.relacion_fija, actualizado = now()`,
+    [jid, relacion, relacion !== ''],
+  );
+}
+
+// Mensajes de un chat posteriores a un id (para resumir lo nuevo).
+export async function mensajesDesde(jid, desdeId = 0, limite = 300) {
+  const { rows } = await pool.query(
+    `SELECT id, rol, texto, creado FROM asistente.mensajes WHERE jid = $1 AND id > $2 ORDER BY id DESC LIMIT $3`,
+    [jid, desdeId, limite],
+  );
+  return rows.reverse();
+}
+
+// Mensajes que escribió el dueño desde su celular, para imitar su forma de escribir.
+// Primero los del mismo chat (así habla con esa persona) y luego los de otros.
+export async function ejemplosDelDueno(jid, limite = 15) {
+  const { rows } = await pool.query(
+    `SELECT texto FROM asistente.mensajes
+      WHERE rol = 'dueño' AND length(texto) BETWEEN 2 AND 300 AND texto NOT LIKE '(envió %'
+      ORDER BY (jid = $1) DESC, id DESC LIMIT $2`,
+    [jid, limite],
+  );
+  return rows.map((r) => r.texto);
 }
 
 // ---------- Mensajes que envió el propio asistente ----------

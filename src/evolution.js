@@ -80,6 +80,13 @@ export async function cerrarSesion() {
 }
 
 export async function enviarTexto(numero, texto) {
-  const r = await llamar('POST', `/message/sendText/${INSTANCIA}`, { number: numero, text: texto, delay: 1200 });
+  // delay: segundos que se ve "escribiendo…" antes de enviar. Corto para no hacer esperar.
+  const r = await llamar('POST', `/message/sendText/${INSTANCIA}`, { number: numero, text: texto, delay: Number(process.env.BOT_ESCRIBIENDO_MS || 400) });
   return r?.key?.id || null;
+}
+
+// Mensajes que Evolution guardó de un chat (los más recientes primero).
+export async function buscarMensajes(jid, cantidad = 150) {
+  const r = await llamar('POST', `/chat/findMessages/${INSTANCIA}`, { where: { key: { remoteJid: jid } }, offset: cantidad, page: 1 });
+  return r?.messages?.records || [];
 }

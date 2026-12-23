@@ -7,6 +7,7 @@ import { procesarEvento } from './bot.js';
 import { PROVEEDORES, responder, listarModelos, completar } from './ia.js';
 import { leerSitio, armarFicha, textoDePaginas } from './web.js';
 import { proponerAjustes } from './propuesta.js';
+import { RELACIONES } from './memoria.js';
 import { paginaPanel, paginaMensaje, paginaEntrar } from './panel.js';
 import * as docs from './documentos.js';
 
@@ -353,11 +354,15 @@ async function manejar(req, res) {
 
   if (ruta === '/ajustes') {
     const cambios = {};
-    for (const k of ['nombre_negocio', 'instrucciones', 'informacion', 'horario', 'mensaje_derivar', 'proveedor', 'ia_url', 'ia_modelo', 'minutos_pausa']) {
-      if (form.has(k)) cambios[k] = form.get(k).trim();
+    const largos = { nombre_dueno: 80, estilo_dueno: 2000 };
+    for (const k of ['nombre_negocio', 'instrucciones', 'informacion', 'horario', 'mensaje_derivar', 'proveedor', 'ia_url', 'ia_modelo', 'minutos_pausa', 'nombre_dueno', 'estilo_dueno']) {
+      if (form.has(k)) cambios[k] = form.get(k).trim().slice(0, largos[k] || 30000);
     }
-    // Cada vista guarda solo sus campos: el interruptor solo si venía en el formulario.
-    if (form.has('bot_activo_campo')) cambios.bot_activo = form.get('bot_activo') === 'si' ? 'si' : 'no';
+    // Cada vista guarda solo sus campos: los interruptores solo si venían en el formulario.
+    if (form.has('bot_activo_campo')) {
+      cambios.bot_activo = form.get('bot_activo') === 'si' ? 'si' : 'no';
+      cambios.como_dueno = form.get('como_dueno') === 'si' ? 'si' : 'no';
+    }
     const clave = (form.get('ia_clave') || '').trim();
     if (clave) cambios.ia_clave = clave;
     if (form.get('borrar_clave') === 'si') cambios.ia_clave = '';
@@ -395,7 +400,8 @@ async function manejar(req, res) {
     try {
       const hist = [{ rol: 'cliente', texto: pregunta }];
       const documentos = await docs.contextoPara(db, hist);
-      const r = await responder(ajustes, hist, documentos);
+      const ejemplos = ajustes.como_dueno === 'si' ? await db.ejemplosDelDueno('') : [];
+      const r = await responder(ajustes, hist, documentos, { ejemplos });
       const respuesta = r.derivar ? `${r.texto || ajustes.mensaje_derivar}\n\n[Aquí el asistente pasaría el chat a una persona. Motivo: ${r.motivo || 'sin motivo'}]` : r.texto;
       return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, respuesta } })));
     } catch (e) {
@@ -417,6 +423,13 @@ async function manejar(req, res) {
     const jid = form.get('jid') || '';
     const estado = form.get('estado') === 'humano' ? 'humano' : 'bot';
     if (jid) await db.cambiarEstado(jid, estado);
+    return enviar(res, 303, '', 'text/plain', { Location: '/' });
+  }
+
+  if (ruta === '/chat/relacion') {
+    const jid = form.get('jid') || '';
+    const relacion = form.get('relacion') || '';
+    if (jid && (relacion === '' || relacion in RELACIONES)) await db.fijarRelacion(jid, relacion);
     return enviar(res, 303, '', 'text/plain', { Location: '/' });
   }
 

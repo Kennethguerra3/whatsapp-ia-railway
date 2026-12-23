@@ -1,3 +1,4 @@
+import { RELACIONES } from './memoria.js';
 // HTML del panel. Todo el texto que viene de la base o de WhatsApp pasa por esc().
 export function esc(v) {
   return String(v ?? '')
@@ -101,6 +102,9 @@ nav.vistas small{font-weight:400;opacity:.7}
 .lista strong{display:block;overflow-wrap:anywhere}
 .lista small{color:var(--suave);font-size:.85rem}
 .medio{margin:0;color:var(--suave);font-size:.94rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.relacion select{width:auto;margin-top:6px;padding:4px 8px;font-size:.85rem;border:1px solid var(--linea);border-radius:6px;background:transparent;color:inherit;max-width:100%}
+.medio-col{min-width:0}.recuerda{margin-top:4px;font-size:.88rem;color:var(--suave)}.recuerda summary{cursor:pointer}.recuerda p{margin:6px 0 0;white-space:pre-line}
+@media(max-width:640px){.lista .medio-col{grid-column:1/-1;order:3}}
 .etiqueta{display:block;font-size:.82rem;font-weight:700;margin-bottom:2px}
 .etiqueta.bot{color:var(--botella)}.etiqueta.humano{color:var(--rojo)}.etiqueta.pausa{color:var(--ambar)}
 .vacio{background:var(--blanco);border:1px dashed #B9C6BF;border-radius:12px;padding:18px 20px;color:var(--suave);margin:0}
@@ -273,8 +277,15 @@ ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando 
           : '<span class="etiqueta bot">Lo atiende el asistente</span>';
       const destino = c.estado === 'humano' ? 'bot' : 'humano';
       const textoBoton = c.estado === 'humano' ? 'Devolver al asistente' : 'Atender yo';
-      return `<li><div><strong>${esc(c.nombre || 'Sin nombre')}</strong><small>${esc(numeroVisible(c.jid))}</small></div>
-<p class="medio">${etiqueta}${esc((c.ultimo || '').slice(0, 160))}</p>
+      const relaciones = [['', 'Sin definir'], ...Object.entries(RELACIONES)]
+        .map(([k, v]) => `<option value="${k}"${(c.relacion || '') === k ? ' selected' : ''}>${v}</option>`)
+        .join('');
+      const recuerda = c.resumen
+        ? `<details class="recuerda"><summary>Lo que recuerda</summary><p>${esc(c.resumen)}</p></details>`
+        : '';
+      return `<li><div><strong>${esc(c.nombre || 'Sin nombre')}</strong><small>${esc(numeroVisible(c.jid))}</small>
+<form method="post" action="/chat/relacion" class="relacion"><input type="hidden" name="jid" value="${esc(c.jid)}"><label class="oculto" for="rel-${esc(c.jid)}">Qué es para ti</label><select id="rel-${esc(c.jid)}" name="relacion" onchange="this.form.submit()">${relaciones}</select><noscript><button class="sec">Guardar</button></noscript></form></div>
+<div class="medio-col"><p class="medio">${etiqueta}${esc((c.ultimo || '').slice(0, 160))}</p>${recuerda}</div>
 <form method="post" action="/chat/estado"><input type="hidden" name="jid" value="${esc(c.jid)}"><input type="hidden" name="estado" value="${destino}"><button class="sec">${textoBoton}</button></form></li>`;
     })
     .join('');
@@ -287,7 +298,7 @@ ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando 
   return `<div class="cabeza"><h1>Inicio</h1><p>Tus conversaciones y quién atiende cada una.</p></div>
 ${empezar}${vincular}
 <section class="bloque" aria-labelledby="t-chats"><h2 id="t-chats">Conversaciones</h2>
-<p class="bajada">Si respondes tú desde el celular, el asistente se calla en ese chat durante ${esc(a.minutos_pausa)} minutos. Con «Atender yo» se calla hasta que lo devuelvas.</p>
+<p class="bajada">Si respondes tú desde el celular, el asistente se calla en ese chat durante ${esc(a.minutos_pausa)} minutos. Con «Atender yo» se calla hasta que lo devuelvas. El asistente recuerda cada conversación y deduce si es cliente, familiar o amigo; si se equivoca, corrígelo en la lista.</p>
 ${filas ? `<ul class="lista">${filas}</ul>` : '<p class="vacio">Aquí verás cada chat cuando un cliente te escriba.</p>'}
 </section>${desvincular}`;
 }
@@ -374,6 +385,14 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 <div class="campo"><label for="instrucciones">Instrucciones</label><span class="ayuda">El tono, qué puede hacer y cuándo pasarte el chat.</span>
 <textarea id="instrucciones" name="instrucciones" maxlength="4000">${esc(a.instrucciones)}</textarea></div>
 <div class="campo"><label for="mensaje_derivar">Mensaje cuando el chat pasa a una persona</label><textarea id="mensaje_derivar" name="mensaje_derivar" maxlength="500">${esc(a.mensaje_derivar)}</textarea></div>
+</section>
+
+<section class="bloque campos" aria-labelledby="t-yo" style="margin-bottom:28px"><h2 id="t-yo">Responder como tú</h2>
+<p class="bajada" style="margin:0">Para tu WhatsApp personal o si tú mismo atiendes el negocio. El asistente escribe en tu nombre, imitando los mensajes que mandas desde el celular, y con familiares y amigos habla como hablarías tú.</p>
+<label class="interruptor"><input type="checkbox" name="como_dueno" value="si"${a.como_dueno === 'si' ? ' checked' : ''}><span><strong>Responder con mi forma de escribir</strong><span>No acepta planes, citas ni pagos por ti: te pasa el chat. Si alguien le pregunta si es un bot, no lo niega.</span></span></label>
+<div class="campo"><label for="nombre_dueno">Tu nombre</label><input type="text" id="nombre_dueno" name="nombre_dueno" maxlength="80" value="${esc(a.nombre_dueno)}" placeholder="Kenneth"></div>
+<div class="campo"><label for="estilo_dueno">Cómo escribes</label><span class="ayuda">Opcional. Aprende solo de lo que escribes desde el celular; aquí puedes agregar lo que debe saber.</span>
+<textarea id="estilo_dueno" name="estilo_dueno" maxlength="2000" placeholder="Escribo corto, sin mayúsculas, tuteo a todos. Uso «jaja» y pocos emojis. A mi mamá le digo «ma».">${esc(a.estilo_dueno)}</textarea></div>
 </section>
 <p class="acciones"><button>Guardar cambios</button></p>
 </form>`;

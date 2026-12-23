@@ -24,11 +24,16 @@ http.createServer((req, res) => {
       const p = { nombre_negocio: 'Pollería Doña Rosa', informacion: hay ? '- Pollo entero: S/ 60' : '', horario: '', instrucciones: 'Eres el asistente de Pollería Doña Rosa.', mensaje_derivar: 'Te paso con una persona del equipo.' };
       return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '```json\n' + JSON.stringify(p) + '\n```' } }] }));
     }
+    if (!b.tools && /Lees una conversación de WhatsApp/.test(b.messages[0].content)) {
+      const c = b.messages[1].content;
+      const m = { relacion: /mamá|ma\b/i.test(c) ? 'familiar' : 'cliente', resumen: `Mensajes leídos: ${(c.match(/^(Contacto|Dueño|Asistente):/gm) || []).length}` };
+      return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: JSON.stringify(m) } }] }));
+    }
     const ultimo = b.messages.filter((m) => m.role === 'user').pop()?.content || '';
     const sistema = b.messages[0].content;
     const msg = /persona|humano/i.test(ultimo)
       ? { role: 'assistant', content: '', tool_calls: [{ id: '1', type: 'function', function: { name: 'derivar_a_humano', arguments: '{"motivo":"pidió una persona"}' } }] }
-      : { role: 'assistant', content: `**Respuesta** a: ${ultimo} | info:${sistema.includes('Pollo') ? 'si' : 'no'} | turnos:${b.messages.length - 1} | docs:${(sistema.split("DOCUMENTOS (")[1] || "ninguno").replace(/\s+/g, " ").slice(0, 160)}` };
+      : { role: 'assistant', content: `**Respuesta** a: ${ultimo} | info:${sistema.includes('Pollo') ? 'si' : 'no'} | turnos:${b.messages.length - 1} | contacto:${(sistema.split('SOBRE ESTE CONTACTO')[1] || 'no').replace(/\s+/g, ' ').slice(0, 120)} | comoYo:${sistema.includes('RESPONDES COMO') ? 'si' : 'no'} | ejemplos:${(sistema.split('EJEMPLOS REALES')[1] || 'no').replace(/\s+/g, ' ').slice(0, 80)} | esfuerzo:${b.reasoning_effort || 'no'} | docs:${(sistema.split("DOCUMENTOS (")[1] || "ninguno").replace(/\s+/g, " ").slice(0, 160)}` };
     res.end(JSON.stringify({ choices: [{ message: msg }] }));
   });
 }).listen(9000, () => console.log('IA falsa en 9000'));

@@ -8,10 +8,12 @@
 // - Varios mensajes seguidos del cliente se responden juntos (espera corta).
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { responder } from './ia.js';
+import { responder, completar } from './ia.js';
 import { contextoPara } from './documentos.js';
+import { resumirContacto, CADA_N_MENSAJES } from './memoria.js';
 
-const ESPERA_MS = Number(process.env.BOT_ESPERA_MS || 4000);
+const ESPERA_MS = Number(process.env.BOT_ESPERA_MS || 1500);
+const MENSAJES_DE_CONTEXTO = Number(process.env.BOT_MENSAJES_CONTEXTO || 40);
 // WhatsApp Business manda solo el saludo o el mensaje de ausencia segundos
 // después de que escribe el cliente. Eso sale "desde tu celular", pero no es
 // una respuesta tuya: no debe pausar al asistente.
@@ -87,12 +89,14 @@ export async function procesarEvento(evento) {
     }
     await db.guardarMensaje(jid, 'dueño', texto);
     await db.pausarChat(jid, Number(ajustes.minutos_pausa) || 30);
+    recordar(jid);
     return { pausado: jid };
   }
 
   await db.tocarChat(jid, datos.pushName || null);
   await db.guardarMensaje(jid, 'cliente', texto);
   programarRespuesta(jid);
+  recordar(jid);
   return { programado: jid };
 }
 
@@ -124,15 +128,21 @@ export async function responderChat(jid) {
     if (!chat || chat.estado !== 'bot') return { estado: 'chat-con-humano' };
     if (chat.pausado_hasta && new Date(chat.pausado_hasta) > new Date()) return { estado: 'pausado' };
 
-    const hist = await db.historial(jid, 20);
+    const inicio = Date.now();
+    const hist = await db.historial(jid, MENSAJES_DE_CONTEXTO);
     const ultimo = [...hist].reverse().find((m) => m.rol !== 'automático');
     if (!ultimo || ultimo.rol !== 'cliente') return { estado: 'nada-que-responder' };
 
-    const documentos = await contextoPara(db, hist).catch((e) => {
-      console.error('No se pudieron leer los documentos:', e.message);
-      return '';
-    });
-    const r = await responder(ajustes, hist, documentos);
+    const [documentos, contacto, ejemplos] = await Promise.all([
+      contextoPara(db, hist).catch((e) => {
+        console.error('No se pudieron leer los documentos:', e.message);
+        return '';
+      }),
+      db.leerContacto(jid).catch(() => null),
+      ajustes.como_dueno === 'si' ? db.ejemplosDelDueno(jid).catch(() => []) : [],
+    ]);
+    const r = await responder(ajustes, hist, documentos, { contacto, ejemplos });
+    const msIA = Date.now() - inicio;
     let texto = r.texto;
     if (r.derivar) {
       await db.cambiarEstado(jid, 'humano');
@@ -143,8 +153,58 @@ export async function responderChat(jid) {
     const id = await evo.enviarTexto(jid.split('@')[0], texto);
     await db.marcarEnviado(id);
     await db.guardarMensaje(jid, 'bot', texto);
+    console.log(`Respondido ${jid.split('@')[0].slice(-4)} en ${Date.now() - inicio} ms (IA ${msIA} ms)`);
+    recordar(jid);
     return { estado: r.derivar ? 'derivado' : 'respondido', texto };
   } finally {
     ocupados.delete(jid);
   }
+}
+
+// ---------- Memoria por contacto ----------
+
+const recordando = new Set();
+
+// Pasa los mensajes que Evolution guardó antes de este asistente al formato del historial.
+export function mensajesDeEvolution(registros = []) {
+  return registros
+    .map((r) => {
+      let texto = textoDelMensaje(r.message || {});
+      if (!texto && DESCRIPCION_TIPO[r.messageType]) texto = `(envió ${DESCRIPCION_TIPO[r.messageType]} sin texto)`;
+      return { rol: r.key?.fromMe ? 'dueño' : 'cliente', texto, ts: Number(r.messageTimestamp) || 0 };
+    })
+    .filter((m) => m.texto)
+    .sort((a, b) => a.ts - b.ts);
+}
+
+// Actualiza en segundo plano lo que el asistente recuerda de este contacto.
+// La primera vez lee también lo que Evolution tenga guardado del chat.
+export function recordar(jid) {
+  if (recordando.has(jid)) return;
+  recordando.add(jid);
+  actualizarMemoria(jid)
+    .catch((e) => console.error(`No se pudo actualizar la memoria de un chat: ${e.message}`))
+    .finally(() => recordando.delete(jid));
+}
+
+export async function actualizarMemoria(jid, { forzar = false } = {}) {
+  const ajustes = await db.leerAjustes();
+  if (!ajustes.ia_clave) return { estado: 'sin-ia' };
+  const previo = (await db.leerContacto(jid)) || { relacion: '', resumen: '', resumido_hasta: 0, importado: false };
+  const nuevos = await db.mensajesDesde(jid, Number(previo.resumido_hasta) || 0);
+  let anteriores = [];
+  if (!previo.importado) {
+    anteriores = mensajesDeEvolution(await evo.buscarMensajes(jid).catch(() => []));
+    // Lo que Evolution tiene y ya está en nuestro historial no se repite.
+    const primero = nuevos[0] ? new Date(nuevos[0].creado).getTime() / 1000 : Infinity;
+    anteriores = anteriores.filter((m) => m.ts && m.ts < primero - 1);
+  }
+  const hayPrimeraVez = !previo.importado;
+  if (!forzar && !hayPrimeraVez && nuevos.length < CADA_N_MENSAJES) return { estado: 'pocos-mensajes' };
+  const todos = [...anteriores, ...nuevos];
+  if (!todos.length) return { estado: 'sin-mensajes' };
+  const memoria = await resumirContacto(completar, ajustes, previo, todos);
+  const hasta = nuevos.length ? nuevos[nuevos.length - 1].id : previo.resumido_hasta;
+  await db.guardarMemoria(jid, memoria, hasta, true);
+  return { estado: 'actualizada', memoria };
 }
