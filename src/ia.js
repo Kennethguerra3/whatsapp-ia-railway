@@ -2,8 +2,10 @@
 // DeepSeek, Groq, OpenRouter, Anthropic...). Las reglas fijas vienen del bot
 // de WabaOmni: impiden que un cliente cambie el comportamiento del asistente.
 import { bloqueContacto, bloqueComoDueno } from './memoria.js';
+import { consultar, listarModelosAgy, MODELO_AGY } from './agy.js';
 
 export const PROVEEDORES = {
+  agy: { nombre: 'Gemini con tu cuenta de Google (Agy)', url: 'agy', modelo: MODELO_AGY },
   gemini: { nombre: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modelo: 'gemini-3.8-flash' },
   openai: { nombre: 'OpenAI', url: 'https://api.openai.com/v1', modelo: 'gpt-4.1-mini' },
   anthropic: { nombre: 'Anthropic (Claude)', url: 'https://api.anthropic.com/v1', modelo: 'claude-haiku-4-5' },
@@ -89,7 +91,16 @@ export function esfuerzoRapido(ajustes) {
   return null;
 }
 
+// Con el proveedor Agy no hay clave: responde el programa agy con la sesión del dueño.
+export function usaAgy(ajustes) {
+  return String(ajustes.ia_url || '').trim() === 'agy';
+}
+export function iaConfigurada(ajustes) {
+  return usaAgy(ajustes) || Boolean(ajustes.ia_clave);
+}
+
 async function llamar(ajustes, cuerpo, tiempo = 60000) {
+  if (usaAgy(ajustes)) return consultar(ajustes, cuerpo, Math.max(tiempo, 150000));
   const url = (ajustes.ia_url || '').replace(/\/+$/, '');
   if (!url || !ajustes.ia_modelo || !ajustes.ia_clave) {
     throw new Error('Falta configurar la IA (proveedor, modelo o clave) en Ajustes.');
@@ -247,6 +258,7 @@ export function limpiarMarkdown(t) {
 }
 
 export async function listarModelos(ajustes) {
+  if (usaAgy(ajustes)) return listarModelosAgy();
   const url = (ajustes.ia_url || '').replace(/\/+$/, '');
   const res = await fetch(`${url}/models`, {
     headers: { Authorization: `Bearer ${ajustes.ia_clave}`, 'x-api-key': ajustes.ia_clave, 'anthropic-version': '2023-06-01' },

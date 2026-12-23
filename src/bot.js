@@ -8,7 +8,7 @@
 // - Varios mensajes seguidos del cliente se responden juntos (espera corta).
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { responder, completar, describirImagen, transcribirAudio } from './ia.js';
+import { responder, completar, describirImagen, transcribirAudio, iaConfigurada } from './ia.js';
 import { contextoPara } from './documentos.js';
 import { resumirContacto, CADA_N_MENSAJES, aprenderEstilo, MIN_MENSAJES_ESTILO } from './memoria.js';
 
@@ -185,7 +185,7 @@ const MEDIOS_ENTENDIBLES = { audioMessage: 'audio', imageMessage: 'imagen', stic
 // Devuelve el mensaje como texto ("(nota de voz: …)", "(envió una imagen: …)") o null.
 export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio }, descargar = evo.descargarMedio) {
   const clase = MEDIOS_ENTENDIBLES[datos.messageType];
-  if (!clase || !ajustes.ia_clave) return null;
+  if (!clase || !iaConfigurada(ajustes)) return null;
   try {
     const medio = await descargar(datos);
     if (!medio) return null;
@@ -403,7 +403,7 @@ export async function responderChat(jid) {
 // cuando ya hay suficientes mensajes del dueño. Como mucho un intento cada 6 horas.
 let ultimoIntentoEstilo = 0;
 export function llenarEstilo(ajustes) {
-  if (ajustes.como_dueno !== 'si' || !ajustes.ia_clave || (ajustes.estilo_dueno || '').trim()) return;
+  if (ajustes.como_dueno !== 'si' || !iaConfigurada(ajustes) || (ajustes.estilo_dueno || '').trim()) return;
   if (Date.now() - ultimoIntentoEstilo < 6 * 3600 * 1000) return;
   ultimoIntentoEstilo = Date.now(); // antes de esperar, para no lanzarlo dos veces a la vez
   (async () => {
@@ -448,7 +448,7 @@ export function recordar(jid) {
 
 export async function actualizarMemoria(jid, { forzar = false } = {}) {
   const ajustes = await db.leerAjustes();
-  if (!ajustes.ia_clave) return { estado: 'sin-ia' };
+  if (!iaConfigurada(ajustes)) return { estado: 'sin-ia' };
   const previo = (await db.leerContacto(jid)) || { relacion: '', resumen: '', resumido_hasta: 0, importado: false };
   const nuevos = await db.mensajesDesde(jid, Number(previo.resumido_hasta) || 0);
   let anteriores = [];

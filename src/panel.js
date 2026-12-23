@@ -1,4 +1,5 @@
 import { RELACIONES } from './memoria.js';
+import { usaAgy } from './ia.js';
 // HTML del panel. Todo el texto que viene de la base o de WhatsApp pasa por esc().
 export function esc(v) {
   return String(v ?? '')
@@ -11,6 +12,7 @@ export function esc(v) {
 
 // Dónde sacar la clave de cada proveedor (se muestra al elegirlo).
 const AYUDA_CLAVE = {
+  agy: 'No necesita clave: usa tu suscripción de Gemini o Antigravity. Guarda los cambios y luego toca «Iniciar sesión con Google».',
   gemini: 'Gemini tiene nivel gratuito. Crea tu clave en aistudio.google.com.',
   groq: 'Groq tiene nivel gratuito. Crea tu clave en console.groq.com.',
   openai: 'Crea tu clave en platform.openai.com, sección API keys.',
@@ -268,7 +270,7 @@ function vistaInicio(d, ctx) {
 
   const pasos = [
     { hecho: conectado, texto: 'Vincula tu WhatsApp con el código de abajo.' },
-    { hecho: iaLista, texto: 'Pega la clave de tu proveedor de IA en <a href="/?ver=ajustes">Ajustes</a>.' },
+    { hecho: iaLista, texto: usaAgy(a) ? 'Inicia sesión con tu cuenta de Google en <a href="/?ver=ajustes">Ajustes</a>.' : 'Pega la clave de tu proveedor de IA en <a href="/?ver=ajustes">Ajustes</a>.' },
     { hecho: sabeAlgo, texto: 'Dale la dirección de tu web o sube tu catálogo, carta o preguntas frecuentes en <a href="/?ver=conocimiento">Lo que sabe</a>.' },
   ];
   const empezar = pasos.every((p) => p.hecho)
@@ -373,6 +375,28 @@ ${barraProponer(d, 'estos datos')}
 </form>`;
 }
 
+// Inicio de sesión de agy: el servidor muestra el enlace de Google y el dueño pega el código.
+function bloqueCuentaGoogle(d) {
+  const g = d.agy || {};
+  let cuerpo;
+  if (g.instalado === false) {
+    cuerpo = '<p class="error">El programa de Google (agy) no está instalado en el servidor. Vuelve a desplegar el asistente con la última versión.</p>';
+  } else if (g.conectado) {
+    cuerpo = `<p class="ia-estado lista">Sesión abierta. ${esc(g.texto || '')}</p>
+<form method="post" action="/agy/salir"><p class="acciones"><button class="sec">Cerrar sesión</button></p></form>`;
+  } else if (d.agyEnlace) {
+    cuerpo = `<ol class="pasos-google"><li>Abre <a href="${esc(d.agyEnlace)}" target="_blank" rel="noopener">este enlace de Google</a> y entra con la cuenta que tiene tu suscripción.</li>
+<li>Google te muestra un código. Cópialo y pégalo aquí.</li></ol>
+<form method="post" action="/agy/codigo" class="campos"><div class="campo"><label for="codigo_google">Código de Google</label><input type="text" id="codigo_google" name="codigo" autocomplete="off" required maxlength="500"></div>
+<p class="acciones"><button>Conectar mi cuenta</button></p></form>`;
+  } else {
+    cuerpo = `<p style="margin:0;color:var(--suave)">El asistente responde con tu suscripción de Gemini o Antigravity, sin clave. Inicia sesión una vez; la sesión queda guardada en el servidor.</p>
+<form method="post" action="/agy/login"><p class="acciones" style="margin-top:12px"><button>Iniciar sesión con Google</button></p></form>`;
+  }
+  return `<section class="bloque campos" aria-labelledby="t-google" style="margin-bottom:28px"><h2 id="t-google">Tu cuenta de Google</h2>
+${d.agyError ? `<p class="error" role="alert">${esc(d.agyError)}</p>` : ''}${cuerpo}</section>`;
+}
+
 function vistaAjustes(d, ctx) {
   const { a, iaLista } = ctx;
   const opciones = Object.entries(d.proveedores)
@@ -384,10 +408,11 @@ function vistaAjustes(d, ctx) {
 
   return `<div class="cabeza"><h1>Ajustes</h1><p>Qué IA usa el asistente y cómo atiende.</p></div>
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
+${usaAgy(a) ? bloqueCuentaGoogle(d) : ''}
 <form method="post" action="/ajustes" class="campos"><input type="hidden" name="vista" value="ajustes"><input type="hidden" name="bot_activo_campo" value="1">
 
 <section class="bloque campos" id="ia" aria-labelledby="t-ia" style="margin-bottom:28px"><h2 id="t-ia">Inteligencia artificial</h2>
-<p class="ia-estado ${iaLista ? 'lista' : 'falta'}">${iaLista ? 'Clave guardada: el asistente puede responder.' : 'Falta la clave: sin ella el asistente no responde.'}</p>
+<p class="ia-estado ${iaLista ? 'lista' : 'falta'}">${usaAgy(a) ? (iaLista ? 'Sesión abierta con tu cuenta de Google: el asistente puede responder.' : 'Falta iniciar sesión con tu cuenta de Google: sin ella el asistente no responde.') : iaLista ? 'Clave guardada: el asistente puede responder.' : 'Falta la clave: sin ella el asistente no responde.'}</p>
 <div class="dos"><div class="campo"><label for="proveedor">Proveedor</label><select name="proveedor" id="proveedor">${opciones}</select></div>
 <div class="campo"><label for="ia_clave">Clave de la API</label><input type="password" id="ia_clave" name="ia_clave" autocomplete="off" placeholder="${a.ia_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave'}"></div></div>
 <p id="ayuda-clave" style="margin:-6px 0 0;color:var(--suave);font-size:.9rem">${esc(AYUDA_CLAVE[a.proveedor] || '')}</p>
@@ -399,7 +424,7 @@ ${modelos}
 ${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_clave" value="si"><span><strong>Borrar la clave guardada</strong><span>El asistente dejará de responder hasta que pegues otra.</span></span></label>' : ''}
 </details>
 <details${a.audio_clave ? ' open' : ''} id="audios"><summary>IA para notas de voz e imágenes (opcional)</summary>
-<p style="margin:8px 0 0;color:var(--suave);font-size:.9rem">${a.audio_clave ? 'Clave de Gemini guardada: Gemini escucha las notas de voz y mira las imágenes, y la respuesta la escribe la IA de arriba.' : 'Pega aquí una clave de Gemini (Google AI Studio) para que Gemini escuche las notas de voz y mire las imágenes, y la IA de arriba solo escriba las respuestas. Útil con Claude o DeepSeek, que no escuchan audios. Sin ella, todo lo hace la IA de arriba. La clave es gratis: entra a aistudio.google.com con tu cuenta de Google y toca «Get API key». La suscripción de Gemini o de Antigravity no se puede conectar: Google prohíbe usar su inicio de sesión fuera de sus propias apps y compartirla con otras personas, y un bot atiende a tus clientes.'}</p>
+<p style="margin:8px 0 0;color:var(--suave);font-size:.9rem">${a.audio_clave ? 'Clave de Gemini guardada: Gemini escucha las notas de voz y mira las imágenes, y la respuesta la escribe la IA de arriba.' : 'Pega aquí una clave de Gemini (Google AI Studio) para que Gemini escuche las notas de voz y mire las imágenes, y la IA de arriba solo escriba las respuestas. Útil con Claude o DeepSeek, que no escuchan audios. Sin ella, todo lo hace la IA de arriba. La clave es gratis: entra a aistudio.google.com con tu cuenta de Google y toca «Get API key». Si arriba elegiste «Gemini con tu cuenta de Google», no hace falta: tu suscripción ya escucha los audios y mira las imágenes.'}</p>
 <div class="dos"><div class="campo"><label for="audio_clave">Clave de Gemini</label><input type="password" id="audio_clave" name="audio_clave" autocomplete="off" placeholder="${a.audio_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave de Google AI Studio'}"></div>
 <div class="campo"><label for="audio_modelo">Modelo de Gemini</label><input type="text" id="audio_modelo" name="audio_modelo" value="${esc(a.audio_modelo || 'gemini-3.8-flash')}"></div></div>
 ${a.audio_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_audio_clave" value="si"><span><strong>Borrar la clave de Gemini</strong><span>Las notas de voz y las imágenes volverán a la IA de arriba.</span></span></label>' : ''}
@@ -509,7 +534,7 @@ export function paginaPanel(d) {
   const vista = ['inicio', 'conocimiento', 'ajustes'].includes(d.vista) ? d.vista : 'inicio';
   const ctx = {
     a,
-    iaLista: Boolean(a.ia_url && a.ia_modelo && a.ia_clave),
+    iaLista: usaAgy(a) ? Boolean(d.agy && d.agy.conectado) : Boolean(a.ia_url && a.ia_modelo && a.ia_clave),
     conectado: d.estado === 'open',
     sabeAlgo: Boolean((a.informacion || '').trim()) || (d.documentos || []).length > 0,
   };

@@ -4,7 +4,8 @@ import crypto from 'node:crypto';
 import * as db from './db.js';
 import * as evo from './evolution.js';
 import { procesarEvento, buscarLids } from './bot.js';
-import { PROVEEDORES, responder, listarModelos, completar } from './ia.js';
+import { PROVEEDORES, responder, listarModelos, completar, usaAgy } from './ia.js';
+import * as agy from './agy.js';
 import { leerSitio, armarFicha, textoDePaginas } from './web.js';
 import { proponerAjustes } from './propuesta.js';
 import { RELACIONES, aprenderEstilo } from './memoria.js';
@@ -222,7 +223,8 @@ async function datosPanel(extra = {}) {
   const { estado, qr } = await estadoYQR();
   const chats = await db.listarChats(100);
   const documentos = await db.listarDocumentos();
-  return { ajustes, estado, qr, chats, documentos, proveedores: PROVEEDORES, instanciaLista, ...extra };
+  const cuentaGoogle = usaAgy(ajustes) ? await agy.estadoSesion().catch((e) => ({ instalado: true, conectado: false, texto: e.message })) : null;
+  return { ajustes, estado, qr, chats, documentos, proveedores: PROVEEDORES, instanciaLista, agy: cuentaGoogle, ...extra };
 }
 
 async function manejar(req, res) {
@@ -422,6 +424,29 @@ async function manejar(req, res) {
     } catch (e) {
       return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, error: e.message } })));
     }
+  }
+
+  if (ruta === '/agy/login') {
+    try {
+      const { enlace } = await agy.iniciarSesion();
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'ajustes', agyEnlace: enlace })));
+    } catch (e) {
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'ajustes', agyError: `No se pudo empezar el inicio de sesión: ${e.message}` })));
+    }
+  }
+
+  if (ruta === '/agy/codigo') {
+    try {
+      await agy.enviarCodigo((form.get('codigo') || '').slice(0, 500));
+      return enviar(res, 303, '', 'text/plain', { Location: '/?ver=ajustes&guardado=1' });
+    } catch (e) {
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: 'ajustes', agyError: e.message })));
+    }
+  }
+
+  if (ruta === '/agy/salir') {
+    await agy.cerrarSesion();
+    return enviar(res, 303, '', 'text/plain', { Location: '/?ver=ajustes' });
   }
 
   if (ruta === '/modelos') {

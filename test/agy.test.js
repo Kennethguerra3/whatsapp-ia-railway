@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mensajesATexto, separarDerivar, extraerEnlace } from '../src/agy.js';
+import { usaAgy, iaConfigurada, PROVEEDORES, esfuerzoRapido, modoAudio } from '../src/ia.js';
+
+test('Agy: proveedor sin clave', () => {
+  assert.equal(PROVEEDORES.agy.url, 'agy');
+  assert.equal(usaAgy({ ia_url: 'agy' }), true);
+  assert.equal(iaConfigurada({ ia_url: 'agy', ia_clave: '' }), true);
+  assert.equal(iaConfigurada({ ia_url: 'https://api.openai.com/v1', ia_clave: '' }), false);
+  assert.equal(esfuerzoRapido({ ia_url: 'agy', ia_modelo: 'gemini-4-carbon-high' }), null);
+  assert.deepEqual(modoAudio({ ia_url: 'agy' }), { tipo: 'chat' });
+  // Con clave de Gemini aparte, los audios van a la API y no a agy.
+  assert.equal(usaAgy({ ia_url: 'https://generativelanguage.googleapis.com/v1beta/openai', proveedor: 'agy' }), false);
+});
+
+test('mensajesATexto: une los mensajes y saca imágenes y audios a archivos', () => {
+  const { texto, archivos } = mensajesATexto([
+    { role: 'system', content: 'Eres amable' },
+    { role: 'user', content: 'hola' },
+    { role: 'assistant', content: 'buenas' },
+    { role: 'user', content: [{ type: 'text', text: 'mira' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } }, { type: 'input_audio', input_audio: { data: 'REVG', format: 'ogg' } }] },
+  ]);
+  assert.match(texto, /### INSTRUCCIONES\nEres amable/);
+  assert.match(texto, /### TU RESPUESTA ANTERIOR\nbuenas/);
+  assert.match(texto, /archivo imagen1\.png/);
+  assert.match(texto, /archivo audio2\.ogg/);
+  assert.equal(archivos.length, 2);
+  assert.equal(archivos[0].datos.toString(), 'ABC');
+  assert.equal(archivos[1].datos.toString(), 'DEF');
+});
+
+test('separarDerivar: convierte la marca [DERIVAR] en la herramienta', () => {
+  assert.deepEqual(separarDerivar('hola', 'derivar_a_humano'), { content: 'hola' });
+  const r = separarDerivar('[DERIVAR: quiere reclamar]\nTe paso con una persona.', 'derivar_a_humano');
+  assert.equal(r.content, 'Te paso con una persona.');
+  assert.equal(r.tool_calls[0].function.name, 'derivar_a_humano');
+  assert.equal(JSON.parse(r.tool_calls[0].function.arguments).motivo, 'quiere reclamar');
+  assert.deepEqual(separarDerivar('[DERIVAR: x]\nhola', undefined), { content: '[DERIVAR: x]\nhola' });
+});
+
+test('extraerEnlace: toma el enlace de Google y corrige &amp;', () => {
+  assert.equal(extraerEnlace('Abre esto:\nhttps://accounts.google.com/o?a=1&amp;b=2\nY pega el código:'), 'https://accounts.google.com/o?a=1&b=2');
+  assert.equal(extraerEnlace('sin enlace'), null);
+});
