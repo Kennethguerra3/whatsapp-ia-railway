@@ -219,6 +219,18 @@ test('describirImagen: con clave de Gemini, la imagen la mira Gemini y no Claude
   }
 });
 
+test('actualizarModelos: si la suscripción de Google quedó como IA que responde, vuelve la IA de la clave', async () => {
+  const { actualizarModelos } = await import('../src/db.js');
+  const a = actualizarModelos({ proveedor: 'agy', ia_url: 'agy', ia_modelo: 'gemini-4-carbon-high', ia_clave: 'sk-ant-xyz' });
+  assert.equal(a.proveedor, 'anthropic');
+  assert.equal(a.ia_url, 'https://api.anthropic.com/v1');
+  assert.equal(a.ia_clave, 'sk-ant-xyz');
+  assert.equal(actualizarModelos({ ia_url: 'agy', ia_clave: 'AIzaQ' }).proveedor, 'gemini');
+  assert.equal(actualizarModelos({ ia_url: 'agy', ia_clave: '' }).proveedor, 'anthropic');
+  const claude = { proveedor: 'anthropic', ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-sonnet-5-6', ia_clave: 'k' };
+  assert.equal(actualizarModelos({ ...claude }).ia_modelo, 'claude-sonnet-5-6');
+});
+
 test('actualizarModelos: cambia el modelo apagado de Gemini por el vigente y respeta los demás', async () => {
   const { actualizarModelos } = await import('../src/db.js');
   const a = actualizarModelos({ ia_modelo: 'gemini-2.5-flash', audio_modelo: ' Gemini-2.5-Flash ' });

@@ -408,11 +408,6 @@ ${dentro ? `${campo}${boton('/agy/codigo', 'Conectar mi cuenta')}` : `<form meth
   return `<p class="ia-estado falta" style="margin-top:8px">Falta iniciar sesión con tu cuenta de Google. Hazlo una vez; la sesión queda guardada en el servidor.</p>${boton('/agy/login', 'Iniciar sesión con Google')}`;
 }
 
-function bloqueCuentaGoogle(d) {
-  const cuerpo = `<p style="margin:0;color:var(--suave)">El asistente responde con tu suscripción de Gemini o Antigravity, sin clave.</p>${accionesGoogle(d, false)}`;
-  return `<section class="bloque campos" aria-labelledby="t-google" style="margin-bottom:28px"><h2 id="t-google">Tu cuenta de Google</h2>
-${d.agyError ? `<p class="error" role="alert">${esc(d.agyError)}</p>` : ''}${cuerpo}</section>`;
-}
 
 // Con la suscripción de Google arriba, ella misma escucha y mira: la sección sobra.
 function seccionMedios(d, a) {
@@ -422,7 +417,7 @@ function seccionMedios(d, a) {
   return `<details open id="audios"${usaAgy(a) ? ' hidden' : ''}><summary>IA para notas de voz e imágenes</summary>
 <p style="margin:8px 0 12px;color:var(--suave);font-size:.9rem">Gemini escucha las notas de voz y mira las imágenes, y pasa el texto a la IA de arriba, que es la que responde.</p>
 ${opcion('agy', 'Mi suscripción de Google (sin clave)', 'Gemini lee con tu suscripción.')}
-<div id="medios-agy"${modo === 'agy' ? '' : ' hidden'}>${accionesGoogle(d, true)}</div>
+<div id="medios-agy"${modo === 'agy' ? '' : ' hidden'}>${d.agyError ? `<p class="error" role="alert">${esc(d.agyError)}</p>` : ''}${accionesGoogle(d, true)}</div>
 ${opcion('gemini', 'Una clave de Gemini', 'Clave gratis de aistudio.google.com.')}
 <div id="medios-gemini"${modo === 'gemini' ? '' : ' hidden'}><div class="dos"><div class="campo"><label for="audio_clave">Clave de Gemini</label><input type="password" id="audio_clave" name="audio_clave" autocomplete="off" placeholder="${a.audio_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave de Google AI Studio'}"></div>
 <div class="campo"><label for="audio_modelo">Modelo de Gemini</label><input type="text" id="audio_modelo" name="audio_modelo" value="${esc(a.audio_modelo || 'gemini-3.8-flash')}"></div></div>
@@ -433,6 +428,7 @@ ${a.audio_clave ? '<label class="interruptor" style="margin-top:12px"><input typ
 function vistaAjustes(d, ctx) {
   const { a, iaLista } = ctx;
   const opciones = Object.entries(d.proveedores)
+    .filter(([k]) => k !== 'agy') // la suscripción de Google solo lee audios e imágenes
     .map(([k, p]) => `<option value="${esc(k)}" data-url="${esc(p.url)}" data-modelo="${esc(p.modelo)}" data-ayuda="${esc(AYUDA_CLAVE[k] || '')}"${a.proveedor === k ? ' selected' : ''}>${esc(p.nombre)}</option>`)
     .join('');
   let modelos = '';
@@ -441,7 +437,6 @@ function vistaAjustes(d, ctx) {
 
   return `<div class="cabeza"><h1>Ajustes</h1><p>Qué IA usa el asistente y cómo atiende.</p></div>
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
-${usaAgy(a) ? bloqueCuentaGoogle(d) : ''}
 <form method="post" action="/ajustes" class="campos"><input type="hidden" name="vista" value="ajustes"><input type="hidden" name="bot_activo_campo" value="1">
 
 <section class="bloque campos" id="ia" aria-labelledby="t-ia" style="margin-bottom:28px"><h2 id="t-ia">Inteligencia artificial</h2>

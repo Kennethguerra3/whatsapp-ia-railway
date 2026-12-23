@@ -174,9 +174,11 @@ export const AJUSTES_POR_DEFECTO = {
   informacion: '',
   horario: '',
   bot_activo: 'si',
-  proveedor: 'agy',
-  ia_url: 'agy',
-  ia_modelo: 'gemini-4-carbon-high',
+  // La IA que responde va con clave (Claude por defecto). La suscripción de Google
+  // (agy) solo pasa a texto las notas de voz y las imágenes: ver «medios».
+  proveedor: 'anthropic',
+  ia_url: 'https://api.anthropic.com/v1',
+  ia_modelo: 'claude-haiku-4-5',
   ia_clave: '',
   mensaje_derivar: 'Te paso con una persona de nuestro equipo. En breve te atienden.',
   minutos_pausa: '30',
@@ -201,7 +203,21 @@ export async function leerAjustes() {
 // Google apagó estos modelos: lo que llega a ellos se desvía a otro y puede
 // fallar. Si una instalación los tenía guardados, se usa el modelo vigente.
 const MODELOS_APAGADOS = { 'gemini-2.5-flash': 'gemini-3.8-flash' };
+// Antes la suscripción de Google podía ser la IA que responde. Ya no: si quedó así
+// guardado, vuelve a responder la IA de la clave guardada (por su prefijo) y la
+// suscripción pasa a leer las notas de voz y las imágenes.
+const POR_PREFIJO = [
+  ['sk-ant-', 'anthropic', 'https://api.anthropic.com/v1', 'claude-haiku-4-5'],
+  ['AIza', 'gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-3.8-flash'],
+  ['gsk_', 'groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'],
+  ['sk-or-', 'openrouter', 'https://openrouter.ai/api/v1', 'openai/gpt-4.1-mini'],
+];
 export function actualizarModelos(a) {
+  if (String(a.ia_url || '').trim() === 'agy') {
+    const clave = String(a.ia_clave || '').trim();
+    const [, proveedor, url, modelo] = POR_PREFIJO.find(([p]) => clave.startsWith(p)) || POR_PREFIJO[0];
+    Object.assign(a, { proveedor, ia_url: url, ia_modelo: modelo });
+  }
   for (const k of ['ia_modelo', 'audio_modelo']) {
     const nuevo = MODELOS_APAGADOS[String(a[k] || '').trim().toLowerCase()];
     if (nuevo) a[k] = nuevo;

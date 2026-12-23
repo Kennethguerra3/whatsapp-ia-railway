@@ -386,10 +386,9 @@ async function manejar(req, res) {
     if (MEDIOS.includes(form.get('medios'))) cambios.medios = form.get('medios');
     if (form.has('audio_modelo')) cambios.audio_modelo = form.get('audio_modelo').trim().slice(0, 80) || 'gemini-3.8-flash';
     const p = PROVEEDORES[cambios.proveedor];
-    if (cambios.proveedor === 'agy') {
-      cambios.ia_url = 'agy';
-      if (!/^gemini-4/.test(cambios.ia_modelo || '')) cambios.ia_modelo = PROVEEDORES.agy.modelo;
-    } else if (cambios.proveedor && cambios.ia_url === 'agy') cambios.ia_url = p?.url || '';
+    // La suscripción de Google no responde: solo lee notas de voz e imágenes.
+    if (cambios.proveedor === 'agy') delete cambios.proveedor;
+    if (cambios.ia_url === 'agy') cambios.ia_url = p?.url || '';
     if (p && p.url && !cambios.ia_url) cambios.ia_url = p.url;
     if (p && p.modelo && !cambios.ia_modelo) cambios.ia_modelo = p.modelo;
     if (form.has('ritmo')) cambios.ritmo = form.get('ritmo') === 'rapido' ? 'rapido' : 'natural';
@@ -431,11 +430,6 @@ async function manejar(req, res) {
     } catch (e) {
       return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, error: e.message } })));
     }
-  }
-
-  if (ruta === '/agy/usar') {
-    await db.guardarAjustes({ proveedor: 'agy', ia_url: 'agy', ia_modelo: PROVEEDORES.agy.modelo });
-    return enviar(res, 303, '', 'text/plain', { Location: '/?ver=ajustes&guardado=1' });
   }
 
   if (ruta === '/agy/login') {
