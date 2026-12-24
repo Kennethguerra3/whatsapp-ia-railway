@@ -247,8 +247,8 @@ export function ajustesMedios(ajustes) {
   if (modo === 'gemini') {
     return { ...ajustes, ia_url: URL_GEMINI, ia_modelo: String(ajustes.audio_modelo || '').trim() || 'gemini-3.8-flash', ia_clave: String(ajustes.audio_clave).trim() };
   }
-  // Leer un audio o una imagen no necesita razonar: con esfuerzo bajo Gemini contesta mucho antes.
-  if (modo === 'agy') return { ...ajustes, proveedor: 'agy', ia_url: 'agy', ia_modelo: PROVEEDORES.agy.modelo, ia_clave: '', agy_esfuerzo: 'low' };
+  // El modelo de agy ya trae su esfuerzo en el nombre (gemini-4-carbon-high): agy rechaza --effort junto a él.
+  if (modo === 'agy') return { ...ajustes, proveedor: 'agy', ia_url: 'agy', ia_modelo: PROVEEDORES.agy.modelo, ia_clave: '' };
   return ajustes;
 }
 

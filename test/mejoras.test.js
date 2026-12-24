@@ -170,8 +170,8 @@ test('si en el chat aparece el enlace de la plantilla, la IA sabe explicarlo', a
   assert.ok(!sin[0].content.includes('SOBRE EL ENLACE DEL ASISTENTE'));
 });
 
-test('la lectura de medios con la cuenta de Google usa esfuerzo bajo', async () => {
+test('la lectura de medios con la cuenta de Google no pasa --effort (agy lo rechaza con gemini-4-carbon-high)', async () => {
   const { ajustesMedios } = await import('../src/ia.js');
-  assert.equal(ajustesMedios({ proveedor: 'anthropic', medios: 'agy' }).agy_esfuerzo, 'low');
+  assert.equal(ajustesMedios({ proveedor: 'anthropic', medios: 'agy' }).agy_esfuerzo, undefined);
   assert.equal(ajustesMedios({ proveedor: 'anthropic', audio_clave: 'x' }).agy_esfuerzo, undefined);
 });
