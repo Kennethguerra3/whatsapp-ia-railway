@@ -125,7 +125,7 @@ dialog.probar[open]{display:flex}
 .empezar li.hecho{color:var(--tenue)}
 .empezar li.hecho::before{content:"";background:var(--marca) var(--visto) center/14px no-repeat;border-color:var(--marca)}
 
-.vincular{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;background:var(--s2);border:1px solid var(--linea);border-radius:12px;padding:22px;margin-bottom:44px}
+.vincular{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;background:var(--s2);border:1px solid var(--linea);border-radius:12px;padding:22px;margin-bottom:20px}
 @media(max-width:640px){.vincular{grid-template-columns:minmax(0,1fr)}}
 #qr{display:grid;place-items:center;aspect-ratio:1;background:var(--qr);border-radius:10px;color:#3a4150;font-size:.92rem;text-align:center;padding:8px}
 #qr img{width:100%;height:auto;display:block}
@@ -288,6 +288,10 @@ textarea.grande{min-height:220px}
 .ia-estado.falta{color:var(--rojo)}.ia-estado.lista{color:var(--marca)}
 details summary{cursor:pointer;font-weight:600;color:var(--marca)}
 details[open] summary{margin-bottom:12px}
+details.plegable summary{color:var(--tinta);font-weight:700}
+details.plegable summary small{font-weight:400;color:var(--tenue)}
+details.plegable[open] summary{margin-bottom:0}
+details.plegable:not([open]){gap:0}
 .modelos{font-size:.9rem;color:var(--suave)}
 .modelos code{background:var(--s3);border-radius:4px;padding:1px 5px;color:var(--tinta)}
 .error{color:var(--rojo);font-weight:700}
@@ -307,7 +311,10 @@ button.borrar:hover{border-color:rgba(239,68,88,.35);background:var(--rojo-f)}
 .ingreso{display:flex;align-items:center;padding:40px 48px}
 .formulario-entrar{width:100%;max-width:380px}
 .formulario-entrar h1{font-family:var(--titular);font-weight:400;font-size:1.7rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
-.ayuda-ingreso{color:var(--suave);margin:0 0 24px;font-size:.95rem}
+.ayuda-ingreso{color:var(--suave);margin:0 0 12px;font-size:.95rem}
+.donde-clave{margin:0 0 24px;font-size:.92rem;color:var(--suave)}
+.donde-clave p{margin:0 0 6px}
+.donde-clave ol{margin:0;padding-left:20px;display:grid;gap:4px}
 .formulario-entrar .campo{margin-bottom:16px}
 .formulario-entrar button{width:100%;padding:12px 18px;margin-top:6px}
 .formulario-entrar .error{margin:0 0 16px}
@@ -352,7 +359,12 @@ export function paginaEntrar({ error = '', usuario = '' } = {}) {
 <main class="ingreso">
 <form method="post" action="/entrar" class="formulario-entrar">
 <h1>Entra a tu panel</h1>
-<p class="ayuda-ingreso">Usa el usuario y la clave que pusiste al instalar la plantilla en Railway (variables PANEL_USER y PANEL_PASSWORD).</p>
+<p class="ayuda-ingreso">El usuario es <strong>admin</strong>, salvo que lo hayas cambiado.</p>
+<details class="donde-clave"><summary>¿Dónde está mi clave?</summary>
+<p>Railway la creó al instalar. Para verla:</p>
+<ol><li>Abre tu proyecto en <a href="https://railway.com/dashboard" target="_blank" rel="noopener">Railway</a> y toca el servicio <strong>asistente</strong>.</li>
+<li>Entra a la pestaña <strong>Variables</strong>.</li>
+<li>En <strong>PANEL_PASSWORD</strong>, toca el ojo para verla y cópiala.</li></ol></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 <div class="campo"><label for="usuario">Usuario</label><input type="text" id="usuario" name="usuario" value="${esc(usuario)}" autocomplete="username" autocapitalize="none" spellcheck="false" required ${usuario ? '' : 'autofocus'}></div>
 <div class="campo"><label for="clave">Clave</label><input type="password" id="clave" name="clave" autocomplete="current-password" required ${usuario ? 'autofocus' : ''}></div>
@@ -513,13 +525,15 @@ ${c.resumen ? `<p class="recuerdo">${esc(c.resumen)}</p>` : '<p>Todavía no tien
   const generos = [['', 'Deducir por el nombre'], ['mujer', 'Mujer'], ['hombre', 'Hombre']]
     .map(([k, v]) => `<option value="${k}"${(c.genero || '') === k ? ' selected' : ''}>${v}</option>`)
     .join('');
-  const indicaciones = `<section class="tarjeta" aria-labelledby="t-ind"><h2 id="t-ind">Indicaciones para este chat</h2>
+  // Plegada si está vacía: casi nunca se usa y empujaba el resto fuera de la pantalla.
+  const conIndicaciones = Boolean(c.objetivo || c.estilo || c.genero);
+  const indicaciones = `<details class="tarjeta plegable"${conIndicaciones ? ' open' : ''}><summary>Indicaciones para este chat${conIndicaciones ? '' : ' <small>(opcional)</small>'}</summary>
 <p>Solo valen en esta conversación. Déjalas vacías para que siga tus Ajustes.</p>
 <form method="post" action="/chat/indicaciones" class="campos"><input type="hidden" name="jid" value="${id}">
 <div class="campo"><label for="obj">Objetivo e instrucciones</label><textarea id="obj" name="objetivo" maxlength="1500" rows="3" placeholder="Ej.: Es mi pareja. Sé cariñoso, pregúntale cómo le fue y no le hables de trabajo.">${esc(c.objetivo)}</textarea></div>
 <div class="dos"><div class="campo"><label for="est">Cómo le escribes</label><textarea id="est" name="estilo" maxlength="1500" rows="2" placeholder="Ej.: Le digo flaca y uso muchos jaja.">${esc(c.estilo)}</textarea></div>
 <div class="campo"><label for="gen">Género</label><select id="gen" name="genero">${generos}</select></div></div>
-<p class="acciones"><button class="sec">Guardar indicaciones</button></p></form></section>`;
+<p class="acciones"><button class="sec">Guardar indicaciones</button></p></form></details>`;
 
   // Respaldo manual: un chat con número oculto se puede unir al chat con número de la misma persona.
   const conNumero = c.jid.endsWith('@lid') ? d.chats.filter((o) => o.jid.endsWith('@s.whatsapp.net')) : [];
@@ -542,13 +556,13 @@ function vistaInicio(d, ctx) {
   const ahora = new Date();
 
   const pasos = [
-    { hecho: conectado, texto: 'Vincula tu WhatsApp con el código de abajo.' },
+    { hecho: conectado, texto: 'Vincula tu WhatsApp con el código de arriba.' },
     { hecho: iaLista, texto: usaAgy(a) ? 'Inicia sesión con tu cuenta de Google en <a href="/?ver=ajustes">Ajustes</a>.' : 'Pega la clave de tu proveedor de IA en <a href="/?ver=ajustes">Ajustes</a>.' },
     { hecho: sabeAlgo, texto: 'Dale la dirección de tu web o sube tu catálogo, carta o preguntas frecuentes en <a href="/?ver=conocimiento">Lo que sabe</a>.' },
   ];
   const empezar = pasos.every((p) => p.hecho)
     ? ''
-    : `<section class="empezar" aria-labelledby="t-empezar"><h2 id="t-empezar">Para que el asistente empiece a responder</h2><ol>${pasos.map((p) => `<li${p.hecho ? ' class="hecho"' : ''}>${p.texto}</li>`).join('')}</ol></section>`;
+    : `<section class="empezar" aria-labelledby="t-empezar"><h2 id="t-empezar">Para que el asistente empiece a responder</h2><ol>${pasos.map((p) => `<li${p.hecho ? ' class="hecho"' : ''}><span>${p.texto}</span></li>`).join('')}</ol></section>`;
 
   const qrImg = d.qr?.base64 && String(d.qr.base64).startsWith('data:image/') ? `<img alt="Código QR para vincular WhatsApp" src="${esc(d.qr.base64)}">` : 'Generando el código…';
   const vincular = conectado
@@ -596,7 +610,7 @@ ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando 
     : `<div class="vacio">Aquí verás cada chat cuando alguien te escriba. Mientras tanto, pruébalo con el botón Probar el asistente de arriba.</div>${desvincular}`;
 
   return `<h1 class="oculto">Conversaciones</h1>
-${empezar || vincular ? `<div class="inicio-pasos">${empezar}${vincular}</div>` : ''}
+${empezar || vincular ? `<div class="inicio-pasos">${vincular}${empezar}</div>` : ''}
 <div class="bandeja${d.chat && elegido ? ' con-detalle' : ''}">
 <aside class="lista-chats" aria-labelledby="t-chats"><div class="lista-cabeza"><h2 id="t-chats">Conversaciones <small>${d.chats.length}</small></h2>${buscar}${filtros}</div>
 ${filas ? `<ul class="filas">${filas}</ul>` : '<p class="sin-chats">Todavía no te escribe nadie.</p>'}
