@@ -39,40 +39,49 @@ html{-webkit-text-size-adjust:100%;color-scheme:dark}
 body{margin:0;font-family:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;color:var(--tinta);background:var(--fondo)}
 a{color:var(--marca)}
 :focus-visible{outline:2px solid var(--marca);outline-offset:2px}
-.app{display:grid;grid-template-columns:minmax(300px,340px) minmax(0,1fr);min-height:100vh}
-@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.app{min-height:100vh;display:flex;flex-direction:column;--alto-barra:64px}
 
-/* Riel: quién es, en qué estado está, a dónde ir, y la prueba */
-.riel{background-color:var(--s1);background-image:var(--tocapu-fine);border-right:1px solid var(--linea);color:var(--tinta);padding:26px 22px;display:flex;flex-direction:column;gap:24px}
-.marca{font-size:.9rem;color:var(--suave);margin:0}
-.patrocinio{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--tenue);font-size:.78rem;text-decoration:none}
-.logo-waba{display:inline-flex;align-items:center;gap:6px;color:var(--tinta);font-weight:700;font-size:.92rem;letter-spacing:-.01em}
-.logo-waba svg{display:block;flex:none}
+/* Barra de arriba: quién es, cómo está, a dónde ir y la prueba */
+.barra{position:sticky;top:0;z-index:20;min-height:var(--alto-barra);display:flex;align-items:center;gap:12px 24px;padding:10px clamp(14px,3vw,28px);background-color:var(--s1);background-image:var(--tocapu-fine);border-bottom:1px solid var(--linea)}
+.quien{display:flex;align-items:center;gap:12px;min-width:0}
+.quien svg{flex:none;display:block}
+.quien .negocio{font-family:var(--titular);font-size:1.08rem;line-height:1.15;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:26ch}
+.quien .estado{margin:2px 0 0;font-size:.8rem;font-weight:600}
+.quien .estado .punto{width:8px;height:8px}
+nav.vistas{display:flex;gap:4px;margin-right:auto}
+nav.vistas a{color:var(--suave);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:.95rem;display:flex;align-items:center;gap:8px;white-space:nowrap;transition:background .15s,color .15s}
+nav.vistas a:hover{background:var(--s3);color:var(--tinta)}
+nav.vistas a[aria-current=page]{background:var(--tinta);color:var(--fondo)}
+nav.vistas small{font-weight:600;font-size:.75rem;color:inherit;opacity:.7}
+nav.vistas small.alerta{color:var(--rojo);opacity:1}
+nav.vistas a[aria-current=page] small.alerta{color:#b3001b}
+.barra .lado{display:flex;align-items:center;gap:10px}
+.barra .patrocinio{margin:0}
+.barra .salir button{padding:7px 12px}
+button.probar{padding:8px 16px}
+@media(max-width:1100px){.barra .patrocinio{display:none}}
+@media(max-width:520px){.largo{display:none}}
+@media(max-width:900px){.app{--alto-barra:112px}.barra{flex-wrap:wrap;padding:10px 14px 0}.quien{flex:1}.barra .salir{display:none}
+nav.vistas{order:3;flex-basis:100%;overflow-x:auto;margin:0 -14px;padding:0 10px 8px}}
+
+.patrocinio{display:inline-flex;align-items:center;gap:8px;color:var(--tenue);font-size:.78rem;text-decoration:none}
 a.patrocinio:hover span{color:var(--suave)}
-.negocio{font-family:var(--titular);font-size:1.6rem;line-height:1.1;font-weight:400;margin:14px 0 0;letter-spacing:-.01em;overflow-wrap:anywhere}
-.estado{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem;margin:10px 0 0}
+.logo-waba{display:inline-flex;align-items:center;gap:6px;color:var(--tinta);font-weight:700;font-size:.9rem;letter-spacing:-.01em}
+.logo-waba svg{display:block;flex:none}
+.estado{display:inline-flex;align-items:center;gap:8px}
 .punto{width:10px;height:10px;border-radius:50%;background:var(--tenue);flex:none}
-.estado.open .punto{background:var(--marca);box-shadow:0 0 0 4px rgba(37,211,102,.18)}
+.estado.open .punto{background:var(--marca);box-shadow:0 0 0 3px rgba(37,211,102,.18)}
 .estado.espera .punto{background:var(--aviso)}
 .estado.falla .punto{background:var(--rojo)}
-nav.vistas{display:flex;flex-direction:column;gap:2px;margin:0 -10px}
-nav.vistas a{color:var(--suave);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;transition:background .15s,color .15s}
-nav.vistas a:hover{background:var(--s2);color:var(--tinta)}
-nav.vistas a[aria-current=page]{background:var(--s3);color:var(--tinta)}
-nav.vistas small{font-weight:400;color:var(--tenue);font-size:.82rem}
-nav.vistas small.alerta{color:var(--rojo);font-weight:600}
-/* Celular: arriba quién es y las secciones; debajo el contenido; al final la prueba y el patrocinador */
-@media(max-width:900px){
-.riel{display:contents}
-.identidad{order:1;background:var(--s1);padding:16px 18px 12px}
-.identidad .negocio{font-size:1.3rem;margin-top:10px}
-nav.vistas{order:2;position:sticky;top:0;z-index:5;flex-direction:row;overflow-x:auto;margin:0;background:var(--s1);border-bottom:1px solid var(--linea);padding:6px 12px 8px;gap:4px}
-nav.vistas a{white-space:nowrap;padding:8px 12px}
-.trabajo{order:3}
-.riel>.chat{order:4;margin:0 18px 18px;background:var(--s1);border:1px solid var(--linea);border-radius:14px;padding:16px}
-.riel>.waba{order:5;margin:0 18px 18px}
-.riel>.salir{order:6;margin:0 18px 32px}}
+.estado.open{color:var(--suave)}.estado.espera{color:var(--aviso)}.estado.falla{color:var(--rojo)}
 
+/* Pruébalo aquí: panel que se abre a la derecha */
+dialog.probar{position:fixed;inset:var(--alto-barra) 0 auto auto;margin:0;width:min(420px,100vw);height:calc(100vh - var(--alto-barra));max-height:none;max-width:none;background:var(--s1);color:var(--tinta);border:0;border-left:1px solid var(--linea2);padding:22px;z-index:30;flex-direction:column;gap:14px;box-shadow:-24px 0 48px rgba(0,0,0,.35)}
+dialog.probar[open]{display:flex}
+.probar-cabeza{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.probar-cabeza h2{margin:0;font-size:1.1rem}
+.probar-cabeza p{margin:4px 0 0;color:var(--suave);font-size:.88rem}
+.probar .burbujas{flex:1;overflow:auto;padding:4px 0}
 .chat{display:flex;flex-direction:column;gap:10px}
 .chat h2{font-size:1rem;margin:0}
 .chat .nota{margin:0;font-size:.86rem;color:var(--suave)}
@@ -97,7 +106,8 @@ nav.vistas a{white-space:nowrap;padding:8px 12px}
 .waba a.ir:hover{background:var(--marca-hi)}
 
 /* Contenido */
-.trabajo{padding:34px clamp(18px,4vw,56px) 64px;max-width:920px;width:100%}
+.trabajo{flex:1;padding:34px clamp(18px,4vw,48px) 64px;max-width:1120px;width:100%;margin:0 auto}
+.trabajo.bandeja-vista{max-width:none;padding:0;margin:0}
 .cabeza{margin-bottom:26px}
 .cabeza h1{font-family:var(--titular);font-weight:400;font-size:2rem;line-height:1.12;margin:0;letter-spacing:-.01em}
 .cabeza p{margin:8px 0 0;color:var(--suave);max-width:60ch;font-size:1.02rem}
@@ -128,48 +138,83 @@ nav.vistas a{white-space:nowrap;padding:8px 12px}
 .lista strong{display:block;overflow-wrap:anywhere}
 .lista small{color:var(--tenue);font-size:.85rem}
 .medio{margin:0;color:var(--suave);font-size:.94rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.relacion select{width:auto;margin-top:6px;padding:4px 8px;font-size:.85rem;border:1px solid var(--linea2);border-radius:6px;background:var(--s1);color:inherit;max-width:100%}
-.medio-col{min-width:0}.recuerda{margin-top:4px;font-size:.88rem;color:var(--suave)}.recuerda summary{cursor:pointer}.recuerda p{margin:6px 0 0;white-space:pre-line}.indicaciones form{margin-top:10px;gap:10px}.indicaciones textarea{min-height:0}.indicaciones select{width:auto}
-@media(max-width:640px){.lista .medio-col{grid-column:1/-1;order:3}}
-/* Conversaciones */
-.filtros{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.filtros button{background:var(--s1);color:var(--suave);border:1px solid var(--linea2);border-radius:999px;padding:6px 14px;font-weight:600;font-size:.9rem}
+/* Bandeja: lista de chats a la izquierda, ficha del chat elegido a la derecha */
+.bandeja{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);min-height:calc(100vh - var(--alto-barra))}
+.lista-chats{position:sticky;top:var(--alto-barra);height:calc(100vh - var(--alto-barra));display:flex;flex-direction:column;background:var(--s1);border-right:1px solid var(--linea)}
+.lista-cabeza{padding:18px 16px 12px;display:grid;gap:12px;border-bottom:1px solid var(--linea)}
+.lista-cabeza h2{margin:0;font-size:1.05rem;display:flex;justify-content:space-between;align-items:baseline}
+.lista-cabeza h2 small{font-weight:400;color:var(--tenue);font-size:.82rem}
+.buscar{padding:8px 12px;border-radius:999px;background:var(--s2);font-size:.92rem}
+.filtros{display:flex;flex-wrap:wrap;gap:6px}
+.filtros button{background:transparent;color:var(--suave);border:1px solid var(--linea2);border-radius:999px;padding:5px 12px;font-weight:600;font-size:.84rem;flex:none}
 .filtros button:hover{background:var(--s3);color:var(--tinta)}
 .filtros button[aria-pressed=true]{background:var(--tinta);color:var(--fondo);border-color:var(--tinta)}
-.filtros .n{margin-left:6px;font-weight:400;opacity:.75}
-.chats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.chats>li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:start;background:var(--s1);border:1px solid var(--linea);border-radius:14px;padding:16px}
-.chats>li[hidden]{display:none}
-.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.95rem;background:var(--s3);color:var(--suave);text-transform:uppercase}
-.cuerpo{min-width:0}
-.linea1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
-.linea1 strong{font-size:1.02rem;overflow-wrap:anywhere}
-.linea1 small{color:var(--tenue);font-size:.85rem}
+.filtros .n{margin-left:5px;font-weight:400;opacity:.75}
+.filtros button.urgente:not([aria-pressed=true]){color:var(--aviso);border-color:rgba(245,165,36,.45)}
+.filas{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+.filas li[hidden]{display:none}
+.fila{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 16px;color:inherit;text-decoration:none;border-bottom:1px solid var(--linea);transition:background .15s}
+.fila:hover{background:var(--s2)}
+.fila[aria-current=true]{background:var(--s3)}
+.fila .avatar{grid-row:1/3}
+.fila .nombre{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila .hora{font-size:.75rem;color:var(--tenue);justify-self:end}
+.fila .previa{color:var(--suave);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila .marcas{display:flex;gap:6px;align-items:center;justify-self:end}
+.fila.pendiente .hora{color:var(--aviso);font-weight:600}
+.fila.pendiente .previa{color:var(--tinta)}
+.globo{min-width:20px;height:20px;border-radius:999px;background:var(--aviso);color:#2a1a00;font-size:.72rem;font-weight:700;display:grid;place-items:center;padding:0 6px}
+.quien-punto{width:8px;height:8px;border-radius:50%;flex:none}
+.quien-punto.bot{background:var(--marca)}.quien-punto.tu{background:var(--suave)}.quien-punto.pausa{background:var(--aviso)}
+.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.92rem;text-transform:uppercase;background:hsl(var(--tono,210) 28% 20%);color:hsl(var(--tono,210) 70% 78%);flex:none}
+.avatar.grande{width:64px;height:64px;font-size:1.3rem}
+.lista-chats .waba{margin:12px;flex:none}
+.sin-chats{padding:24px 16px;color:var(--suave);margin:0}
+
+.detalle{padding:28px clamp(18px,4vw,48px) 64px;max-width:880px;width:100%;display:grid;gap:16px;align-content:start}
+.volver{display:none;color:var(--suave);text-decoration:none;font-weight:600;font-size:.92rem}
+.ficha-cabeza{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:16px;align-items:center}
+.ficha-cabeza h1{font-family:var(--titular);font-weight:400;font-size:1.7rem;line-height:1.1;margin:0;overflow-wrap:anywhere}
+.ficha-cabeza .datos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;color:var(--tenue);font-size:.88rem}
+.ficha-cabeza form{margin:0}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;line-height:1.4;padding:2px 10px;border-radius:999px;border:1px solid;white-space:nowrap}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .pill.bot{color:var(--marca);border-color:rgba(37,211,102,.35);background:var(--marca-suave)}
 .pill.tu{color:var(--tinta);border-color:var(--linea2);background:var(--s3)}
 .pill.pausa{color:var(--aviso);border-color:rgba(245,165,36,.35);background:var(--aviso-f)}
-.ultimo{margin:6px 0 0;color:var(--suave);font-size:.95rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.herramientas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.herramientas form{margin:0;display:flex;align-items:center;gap:6px}
-.chip-select{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;color:var(--tenue)}
-.chip-select select,.herramientas select{width:auto;max-width:100%;padding:4px 10px;font-size:.88rem;border-radius:999px;background:var(--s2)}
-.herramientas details{display:block}.herramientas details[open]{flex-basis:100%;order:9}
-.herramientas summary{display:inline-block;cursor:pointer;list-style:none;color:var(--suave);font-weight:600;font-size:.88rem;padding:4px 12px;border:1px solid var(--linea2);border-radius:999px}
-.herramientas summary::-webkit-details-marker{display:none}
-.herramientas summary:hover{background:var(--s3);color:var(--tinta)}
-.herramientas details[open]>summary{background:var(--s3);color:var(--tinta);margin:0}
-.herramientas .desplegado{background:var(--s2);border:1px solid var(--linea);border-radius:10px;padding:14px;margin-top:8px}
-.desplegado p{margin:0;white-space:pre-line;color:var(--suave);font-size:.92rem}
-.activo-punto{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--marca);margin-left:6px;vertical-align:middle}
-.herramientas .unir{flex:1 1 260px;min-width:0}.herramientas .unir select{flex:1;min-width:0}.herramientas .unir button{padding:4px 12px;font-size:.88rem}
-.accion{margin:0}
-@media(max-width:640px){.chats>li{grid-template-columns:36px minmax(0,1fr);padding:14px}.avatar{width:36px;height:36px;font-size:.85rem}.accion{grid-column:1/-1;margin-top:8px}.accion button{width:100%}}
-.como-funciona{margin:-4px 0 16px;font-size:.92rem}
-.como-funciona summary{color:var(--suave)}
-.como-funciona p{margin:8px 0 0;color:var(--suave);max-width:65ch}
+.espera{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;border:1px solid rgba(245,165,36,.4);background:var(--aviso-f);border-radius:14px;padding:16px 18px}
+.espera strong{display:block;color:var(--aviso)}
+.espera p{margin:4px 0 0;color:var(--suave);font-size:.92rem}
+.espera form{margin:0}
+.mensaje-cita{margin:8px 0 0;padding:10px 14px;background:var(--s4);border-radius:12px 12px 12px 4px;color:var(--tinta);max-width:52ch;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.94rem}
+.tarjeta{background:var(--s1);border:1px solid var(--linea);border-radius:14px;padding:18px 20px;display:grid;gap:12px;margin:0}
+.tarjeta>h2,.tarjeta legend{font-size:1rem;font-weight:700;margin:0;padding:0}
+.tarjeta>p,.tarjeta .nota{margin:0;color:var(--suave);font-size:.9rem}
+.tarjeta .recuerdo{white-space:pre-line;color:var(--tinta);font-size:.95rem}
+fieldset.segmento{border:0;margin:0;padding:0;display:grid;gap:10px;min-width:0}
+.opciones{display:flex;flex-wrap:wrap;gap:6px}
+.opciones label{cursor:pointer}
+.opciones input{position:absolute;opacity:0;width:1px;height:1px}
+.opciones span{display:inline-block;padding:7px 14px;border-radius:999px;border:1px solid var(--linea2);color:var(--suave);font-weight:600;font-size:.9rem;transition:background .15s,color .15s,border-color .15s}
+.opciones label:hover span{background:var(--s3);color:var(--tinta)}
+.opciones input:checked+span{background:var(--marca);border-color:var(--marca);color:var(--sobre-marca)}
+.opciones input:focus-visible+span{outline:2px solid var(--marca);outline-offset:2px}
+.tarjeta form.campos{gap:12px}
+.unir-form{display:flex;gap:8px;flex-wrap:wrap}.unir-form select{flex:1 1 240px;min-width:0}
 .vacio{background:var(--s1);border:1px dashed var(--linea2);border-radius:12px;padding:18px 20px;color:var(--suave);margin:0}
+.desvincular{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;color:var(--tenue);font-size:.88rem;border-top:1px solid var(--linea);padding-top:18px;margin-top:12px}
+.desvincular p{margin:0}.desvincular form{margin:0}.desvincular button{padding:6px 12px;font-size:.85rem}
+.inicio-pasos{padding:28px clamp(18px,4vw,48px) 0;max-width:1000px}
+@media(max-width:900px){
+.bandeja{grid-template-columns:minmax(0,1fr);min-height:0}
+.lista-chats{position:static;height:auto;border-right:0}
+.bandeja.con-detalle .lista-chats{display:none}
+.bandeja:not(.con-detalle) .detalle{display:none}
+.volver{display:inline-block}
+.detalle{padding:18px 16px 48px}
+.ficha-cabeza{grid-template-columns:48px minmax(0,1fr)}.avatar.grande{width:48px;height:48px;font-size:1rem}
+.ficha-cabeza h1{font-size:1.3rem}.ficha-cabeza form{grid-column:1/-1}.ficha-cabeza form button{width:100%}
+.espera form,.espera button{width:100%}}
 
 /* Subir documentos */
 .soltar{display:block;border:2px dashed var(--linea2);border-radius:12px;background:var(--s1);padding:30px 24px;text-align:center;cursor:pointer}
@@ -212,9 +257,13 @@ textarea.grande{min-height:220px}
 .sub{border-top:1px solid var(--linea);padding-top:20px;display:grid;gap:12px}
 .sub h3{margin:0;font-size:1.02rem}
 .sub>p{margin:0;color:var(--suave);font-size:.92rem;max-width:65ch}
-.saltos{display:flex;flex-wrap:wrap;gap:8px;margin:-10px 0 20px}
-.saltos a{color:var(--suave);text-decoration:none;border:1px solid var(--linea2);border-radius:999px;padding:6px 14px;font-size:.9rem;font-weight:600}
-.saltos a:hover{background:var(--s3);color:var(--tinta)}
+.dos-col{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;align-items:start}
+.saltos{position:sticky;top:calc(var(--alto-barra) + 24px);display:flex;flex-direction:column;gap:2px}
+.saltos a{color:var(--suave);text-decoration:none;border-radius:8px;padding:9px 12px;font-size:.92rem;font-weight:600}
+.saltos a:hover{background:var(--s2);color:var(--tinta)}
+.conoc .lista li{grid-template-columns:minmax(0,1fr) auto}.conoc .lista .medio{grid-column:1/-1;order:3}
+.conoc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.dos-col,.conoc{grid-template-columns:minmax(0,1fr);gap:16px}.saltos{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}.saltos a{border:1px solid var(--linea2);border-radius:999px;padding:6px 12px;font-size:.85rem}}
 .guardar{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;background:var(--fondo);border-top:1px solid var(--linea2);padding:14px 0;margin-top:4px}
 .guardar p{margin:0;color:var(--tenue);font-size:.88rem}
 @media(max-width:640px){.panel{padding:18px}.guardar button{flex:1}}
@@ -334,6 +383,123 @@ function tamanoDocumento(caracteres) {
 
 // ---------- Vistas ----------
 
+function horaCorta(f, ahora) {
+  if (!f) return '';
+  const tz = process.env.TZ || 'America/Lima';
+  const dia = (x) => x.toLocaleDateString('es-PE', { timeZone: tz });
+  const fecha = new Date(f);
+  return dia(fecha) === dia(ahora)
+    ? fecha.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })
+    : fechaCorta(f);
+}
+
+// Color estable por contacto para el círculo de iniciales.
+function tonoDe(texto) {
+  let h = 7;
+  for (const ch of String(texto)) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+
+function inicialesDe(nombre) {
+  return String(nombre || '').replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('') || '?';
+}
+
+function quienAtiende(c, ahora) {
+  if (c.estado === 'humano') return 'tu';
+  return c.pausado_hasta && new Date(c.pausado_hasta) > ahora ? 'pausa' : 'bot';
+}
+
+// El último mensaje que cuenta es del contacto: nadie le contestó todavía.
+function esperaRespuesta(c) {
+  return c.ultimo_rol === 'cliente';
+}
+
+const RESULTADO_RESPONDER = {
+  respondido: ['bien', 'Listo: el asistente le respondió.'],
+  derivado: ['bien', 'El asistente le contestó y te pasó el chat, porque necesita a una persona.'],
+  'en-curso': ['bien', 'El asistente está escribiendo la respuesta. Recarga en un momento para verla.'],
+  ocupado: ['bien', 'El asistente ya estaba respondiendo este chat.'],
+  'nada-que-responder': ['bien', 'Este chat ya tenía respuesta.'],
+  'bot-apagado': ['mal', 'El asistente está apagado. Enciéndelo en Ajustes.'],
+  'chat-con-humano': ['mal', 'Este chat lo atiendes tú. Devuélvelo al asistente para que responda.'],
+  pausado: ['mal', 'Este chat está en pausa porque le escribiste tú hace poco.'],
+  'sin-texto': ['mal', 'La IA no devolvió texto. Vuelve a intentarlo.'],
+};
+
+function fichaChat(c, d, ctx, ahora) {
+  const { a, iaLista } = ctx;
+  const id = esc(c.jid);
+  const nombre = c.nombre || 'Sin nombre';
+  const quien = quienAtiende(c, ahora);
+  const pill = quien === 'tu'
+    ? '<span class="pill tu">Lo atiendes tú</span>'
+    : quien === 'pausa'
+      ? `<span class="pill pausa" title="Le escribiste tú desde el celular">En pausa ${minutosRestantes(c.pausado_hasta, ahora)} min</span>`
+      : '<span class="pill bot">Lo atiende el asistente</span>';
+  const destino = c.estado === 'humano' ? 'bot' : 'humano';
+  const textoBoton = c.estado === 'humano' ? 'Devolver al asistente' : 'Atender yo';
+
+  let aviso = '';
+  if (d.respuesta && RESULTADO_RESPONDER[d.respuesta]) {
+    const [clase, texto] = RESULTADO_RESPONDER[d.respuesta];
+    aviso = `<p class="aviso${clase === 'mal' ? ' mal' : ''}" role="status" style="margin:0">${esc(texto)}</p>`;
+  }
+  if (d.errorResponder) aviso = `<p class="aviso mal" role="alert" style="margin:0">No pudo responder: ${esc(d.errorResponder)}</p>`;
+
+  const ultimo = (c.ultimo || '').slice(0, 400);
+  let espera = '';
+  if (esperaRespuesta(c)) {
+    const cita = ultimo ? `<p class="mensaje-cita">${esc(ultimo)}</p>` : '';
+    if (quien === 'bot' && a.bot_activo === 'si' && iaLista) {
+      espera = `<section class="espera" aria-labelledby="t-espera"><div><strong id="t-espera">Este chat espera respuesta</strong><p>Su último mensaje quedó sin contestar.</p>${cita}</div>
+<form method="post" action="/chat/responder"><input type="hidden" name="jid" value="${id}"><button>Responder ahora</button></form></section>`;
+    } else {
+      const motivo = quien !== 'bot'
+        ? 'Lo atiendes tú: contéstale desde el celular o devuélvelo al asistente.'
+        : a.bot_activo !== 'si'
+          ? 'El asistente está apagado. Enciéndelo en <a href="/?ver=ajustes#atiende">Ajustes</a>.'
+          : 'Falta la IA. Configúrala en <a href="/?ver=ajustes">Ajustes</a>.';
+      espera = `<section class="espera" aria-labelledby="t-espera"><div><strong id="t-espera">Este chat espera respuesta</strong><p>${motivo}</p>${cita}</div></section>`;
+    }
+  }
+
+  const relaciones = [['', 'Sin definir'], ...Object.entries(RELACIONES)]
+    .map(([k, v]) => `<label><input type="radio" name="relacion" value="${k}"${(c.relacion || '') === k ? ' checked' : ''} onchange="this.form.submit()"><span>${v}</span></label>`)
+    .join('');
+  const relacion = `<form method="post" action="/chat/relacion" class="tarjeta"><input type="hidden" name="jid" value="${id}">
+<fieldset class="segmento"><legend>Qué es para ti</legend><div class="opciones">${relaciones}</div></fieldset>
+<p class="nota">El asistente lo deduce solo; corrígelo si se equivoca. Solo con Amigo usa tu forma de escribir.</p><noscript><p><button class="sec">Guardar</button></p></noscript></form>`;
+
+  const recuerda = `<section class="tarjeta" aria-labelledby="t-rec"><h2 id="t-rec">Lo que recuerda</h2>
+${c.resumen ? `<p class="recuerdo">${esc(c.resumen)}</p>` : '<p>Todavía no tiene un resumen. Lo arma solo cuando la conversación avanza.</p>'}</section>`;
+
+  const generos = [['', 'Deducir por el nombre'], ['mujer', 'Mujer'], ['hombre', 'Hombre']]
+    .map(([k, v]) => `<option value="${k}"${(c.genero || '') === k ? ' selected' : ''}>${v}</option>`)
+    .join('');
+  const indicaciones = `<section class="tarjeta" aria-labelledby="t-ind"><h2 id="t-ind">Indicaciones para este chat</h2>
+<p>Solo valen en esta conversación. Déjalas vacías para que siga tus Ajustes.</p>
+<form method="post" action="/chat/indicaciones" class="campos"><input type="hidden" name="jid" value="${id}">
+<div class="campo"><label for="obj">Objetivo e instrucciones</label><textarea id="obj" name="objetivo" maxlength="1500" rows="3" placeholder="Ej.: Es mi pareja. Sé cariñoso, pregúntale cómo le fue y no le hables de trabajo.">${esc(c.objetivo)}</textarea></div>
+<div class="dos"><div class="campo"><label for="est">Cómo le escribes</label><textarea id="est" name="estilo" maxlength="1500" rows="2" placeholder="Ej.: Le digo flaca y uso muchos jaja.">${esc(c.estilo)}</textarea></div>
+<div class="campo"><label for="gen">Género</label><select id="gen" name="genero">${generos}</select></div></div>
+<p class="acciones"><button class="sec">Guardar indicaciones</button></p></form></section>`;
+
+  // Respaldo manual: un chat con número oculto se puede unir al chat con número de la misma persona.
+  const conNumero = c.jid.endsWith('@lid') ? d.chats.filter((o) => o.jid.endsWith('@s.whatsapp.net')) : [];
+  const unir = conNumero.length
+    ? `<section class="tarjeta" aria-labelledby="t-unir"><h2 id="t-unir">¿Es la misma persona que otro chat?</h2><p>WhatsApp ocultó su número. Si ya tienes su chat con número, únelos para no tener dos.</p>
+<form method="post" action="/chat/unir" class="unir-form" onsubmit="return confirm('¿Unir estos dos chats? Pasará todo al chat con número.')"><input type="hidden" name="lid" value="${id}"><label class="oculto" for="unir">Chat con número</label><select id="unir" name="telefono" required><option value="">Elige el chat con número…</option>${conNumero.map((o) => `<option value="${esc(o.jid)}">${esc(o.nombre || 'Sin nombre')} ${esc(numeroVisible(o.jid))}</option>`).join('')}</select><button class="sec">Unir</button></form></section>`
+    : '';
+
+  return `<a class="volver" href="/">Volver a las conversaciones</a>
+<header class="ficha-cabeza"><span class="avatar grande" style="--tono:${tonoDe(c.jid)}" aria-hidden="true">${esc(inicialesDe(nombre))}</span>
+<div><h1>${esc(nombre)}</h1><div class="datos">${pill}<span>${esc(numeroVisible(c.jid))}</span></div></div>
+<form method="post" action="/chat/estado"><input type="hidden" name="jid" value="${id}"><input type="hidden" name="estado" value="${destino}"><button class="sec">${textoBoton}</button></form></header>
+${aviso}${espera}
+${!esperaRespuesta(c) && ultimo ? `<section class="tarjeta" aria-labelledby="t-ult"><h2 id="t-ult">Último mensaje</h2><p class="mensaje-cita" style="margin:0">${esc(ultimo)}</p></section>` : ''}
+${relacion}${recuerda}${indicaciones}${unir}`;
+}
+
 function vistaInicio(d, ctx) {
   const { a, conectado, iaLista, sabeAlgo } = ctx;
   const ahora = new Date();
@@ -351,74 +517,55 @@ function vistaInicio(d, ctx) {
   const vincular = conectado
     ? ''
     : `<section class="vincular" aria-labelledby="t-vincular"><div id="qr" role="img" aria-live="polite">${qrImg}</div>
-<div><h2 id="t-vincular">Vincula el WhatsApp del negocio</h2><p class="bajada" style="margin:0">Sirve WhatsApp normal o WhatsApp Business. Tu celular sigue funcionando igual.</p>
-<p class="bajada">Funciona con WhatsApp y con WhatsApp Business.</p>
-<ol><li>Abre WhatsApp o WhatsApp Business en el celular del negocio.</li><li>Entra a <strong>Dispositivos vinculados</strong>.</li><li>Toca <strong>Vincular un dispositivo</strong> y escanea este código.</li></ol>
+<div><h2 id="t-vincular">Vincula tu WhatsApp</h2><p class="bajada">Funciona con WhatsApp y con WhatsApp Business. Tu celular sigue funcionando igual.</p>
+<ol><li>Abre WhatsApp en tu celular.</li><li>Entra a <strong>Dispositivos vinculados</strong>.</li><li>Toca <strong>Vincular un dispositivo</strong> y escanea este código.</li></ol>
 ${d.instanciaLista ? '' : '<p class="bajada" style="margin-top:10px">Preparando la conexión, espera unos segundos.</p>'}</div></section>`;
+
+  const cuenta = { bot: 0, tu: 0, pausa: 0, espera: 0 };
+  for (const c of d.chats) {
+    cuenta[quienAtiende(c, ahora)]++;
+    if (esperaRespuesta(c)) cuenta.espera++;
+  }
+  const elegido = d.chats.find((c) => c.jid === d.chat) || d.chats[0];
 
   const filas = d.chats
     .map((c) => {
-      const pausado = c.estado !== 'humano' && c.pausado_hasta && new Date(c.pausado_hasta) > ahora;
-      const quien = c.estado === 'humano' ? 'tu' : pausado ? 'pausa' : 'bot';
-      const etiqueta = quien === 'tu'
-        ? '<span class="pill tu">Lo atiendes tú</span>'
-        : quien === 'pausa'
-          ? `<span class="pill pausa" title="Respondiste tú desde el celular">En pausa ${minutosRestantes(c.pausado_hasta, ahora)} min</span>`
-          : '<span class="pill bot">Lo atiende el asistente</span>';
-      const destino = c.estado === 'humano' ? 'bot' : 'humano';
-      const textoBoton = c.estado === 'humano' ? 'Devolver al asistente' : 'Atender yo';
-      const relaciones = [['', 'Sin definir'], ...Object.entries(RELACIONES)]
-        .map(([k, v]) => `<option value="${k}"${(c.relacion || '') === k ? ' selected' : ''}>${v}</option>`)
-        .join('');
-      // Respaldo manual: un chat con número oculto se puede unir al chat con número de la misma persona.
-      const conNumero = c.jid.endsWith('@lid') ? d.chats.filter((o) => o.jid.endsWith('@s.whatsapp.net')) : [];
-      const unir = conNumero.length
-        ? `<form method="post" action="/chat/unir" class="unir" onsubmit="return confirm('¿Unir estos dos chats? Pasará todo al chat con número.')"><input type="hidden" name="lid" value="${esc(c.jid)}"><label class="oculto" for="unir-${esc(c.jid)}">Es la misma persona que</label><select id="unir-${esc(c.jid)}" name="telefono" required><option value="">Es el mismo chat que…</option>${conNumero.map((o) => `<option value="${esc(o.jid)}">${esc(o.nombre || 'Sin nombre')} ${esc(numeroVisible(o.jid))}</option>`).join('')}</select> <button class="sec">Unir</button></form>`
-        : '';
-      const recuerda = c.resumen
-        ? `<details><summary>Lo que recuerda</summary><div class="desplegado"><p>${esc(c.resumen)}</p></div></details>`
-        : '';
-      const conIndicaciones = Boolean(c.objetivo || c.estilo || c.genero);
-      const generos = [['', 'Deducir por el nombre'], ['mujer', 'Mujer'], ['hombre', 'Hombre']]
-        .map(([k, v]) => `<option value="${k}"${(c.genero || '') === k ? ' selected' : ''}>${v}</option>`)
-        .join('');
-      const id = esc(c.jid);
-      const indicaciones = `<details><summary>Indicaciones${conIndicaciones ? '<span class="activo-punto" title="Tiene indicaciones guardadas"></span><span class="oculto"> (activas)</span>' : ''}</summary>
-<div class="desplegado"><form method="post" action="/chat/indicaciones" class="campos"><input type="hidden" name="jid" value="${id}">
-<div class="campo"><label for="obj-${id}">Objetivo e instrucciones</label><textarea id="obj-${id}" name="objetivo" maxlength="1500" rows="3" placeholder="Ej.: Es mi pareja. Sé cariñoso, pregúntale cómo le fue y no le hables de trabajo.">${esc(c.objetivo)}</textarea></div>
-<div class="campo"><label for="est-${id}">Cómo le escribes</label><textarea id="est-${id}" name="estilo" maxlength="1500" rows="2" placeholder="Ej.: Le digo «flaca», uso muchos jaja y nunca le escribo con mayúsculas.">${esc(c.estilo)}</textarea></div>
-<div class="campo"><label for="gen-${id}">Género</label><select id="gen-${id}" name="genero">${generos}</select></div>
-<p class="acciones"><button class="sec">Guardar para este chat</button></p></form></div></details>`;
+      const quien = quienAtiende(c, ahora);
+      const espera = esperaRespuesta(c);
       const nombre = c.nombre || 'Sin nombre';
-      const iniciales = (c.nombre || '').replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?';
-      return `<li data-quien="${quien}"><span class="avatar" aria-hidden="true">${esc(iniciales)}</span>
-<div class="cuerpo"><div class="linea1"><strong>${esc(nombre)}</strong>${etiqueta}<small>${esc(numeroVisible(c.jid))}</small></div>
-<p class="ultimo">${esc((c.ultimo || '').slice(0, 160)) || '<em>Sin mensajes todavía</em>'}</p>
-<div class="herramientas"><form method="post" action="/chat/relacion"><input type="hidden" name="jid" value="${esc(c.jid)}"><label class="chip-select" for="rel-${esc(c.jid)}">Es</label><select id="rel-${esc(c.jid)}" name="relacion" onchange="this.form.submit()" title="Qué es para ti">${relaciones}</select><noscript><button class="sec">Guardar</button></noscript></form>${recuerda}${indicaciones}${unir}</div></div>
-<form method="post" action="/chat/estado" class="accion"><input type="hidden" name="jid" value="${esc(c.jid)}"><input type="hidden" name="estado" value="${destino}"><button class="sec">${textoBoton}</button></form></li>`;
+      const textoQuien = { bot: 'Lo atiende el asistente', tu: 'Lo atiendes tú', pausa: 'En pausa' }[quien];
+      return `<li data-quien="${quien}" data-espera="${espera ? 'si' : 'no'}" data-buscar="${esc(`${nombre} ${numeroVisible(c.jid)}`.toLowerCase())}">
+<a class="fila${espera ? ' pendiente' : ''}" href="/?chat=${encodeURIComponent(c.jid)}"${elegido && c.jid === elegido.jid ? ' aria-current="true"' : ''}>
+<span class="avatar" style="--tono:${tonoDe(c.jid)}" aria-hidden="true">${esc(inicialesDe(nombre))}</span>
+<span class="nombre">${esc(nombre)}</span><span class="hora">${esc(horaCorta(c.actualizado, ahora))}</span>
+<span class="previa">${esc((c.ultimo || '').slice(0, 120)) || 'Sin mensajes todavía'}</span>
+<span class="marcas">${espera ? '<span class="globo" title="Espera respuesta">1</span><span class="oculto">Espera respuesta. </span>' : ''}<span class="quien-punto ${quien}" title="${textoQuien}"></span><span class="oculto">${textoQuien}</span></span></a></li>`;
     })
     .join('');
 
-  const desvincular = conectado
-    ? `<section class="panel" aria-labelledby="t-desv" style="margin-top:36px"><header><h2 id="t-desv">Tu WhatsApp</h2><p>El asistente lee y responde desde el número vinculado. Si lo desvinculas, deja de responder.</p></header>
-<form method="post" action="/desconectar" onsubmit="return confirm('¿Desvincular este WhatsApp? El asistente dejará de responder.')"><button class="sec">Desvincular WhatsApp</button></form></section>`
-    : '';
-  const cuenta = { bot: 0, tu: 0, pausa: 0 };
-  for (const c of d.chats) {
-    const pausado = c.estado !== 'humano' && c.pausado_hasta && new Date(c.pausado_hasta) > ahora;
-    cuenta[c.estado === 'humano' ? 'tu' : pausado ? 'pausa' : 'bot']++;
-  }
-  const filtro = (k, t, n) => `<button type="button" data-filtro="${k}" aria-pressed="${k === 'todos'}">${t}<span class="n">${n}</span></button>`;
+  const filtro = (k, t, n, extra = '') => `<button type="button" data-filtro="${k}" aria-pressed="${k === 'todos'}"${extra}>${t}<span class="n">${n}</span></button>`;
   const filtros = d.chats.length > 3
-    ? `<div class="filtros" role="group" aria-label="Filtrar conversaciones">${filtro('todos', 'Todos', d.chats.length)}${filtro('bot', 'Asistente', cuenta.bot)}${filtro('tu', 'Tú', cuenta.tu)}${cuenta.pausa ? filtro('pausa', 'En pausa', cuenta.pausa) : ''}</div>`
+    ? `<div class="filtros" role="group" aria-label="Filtrar conversaciones">${filtro('todos', 'Todos', d.chats.length)}${cuenta.espera ? filtro('espera', 'Sin responder', cuenta.espera, ' class="urgente"') : ''}${filtro('bot', 'Asistente', cuenta.bot)}${filtro('tu', 'Tú', cuenta.tu)}${cuenta.pausa ? filtro('pausa', 'En pausa', cuenta.pausa) : ''}</div>`
     : '';
+  const buscar = d.chats.length > 6 ? '<label class="oculto" for="buscar">Buscar un chat</label><input type="text" id="buscar" class="buscar" placeholder="Buscar por nombre o número" autocomplete="off">' : '';
 
-  return `<div class="cabeza"><h1>Inicio</h1><p>Tus conversaciones y quién atiende cada una.</p></div>
-${empezar}${vincular}
-<section class="bloque" aria-labelledby="t-chats"><h2 id="t-chats">Conversaciones</h2>
-<details class="como-funciona"><summary>¿Cómo decide quién responde?</summary><p>Si respondes tú desde el celular, el asistente se calla en ese chat durante ${esc(a.minutos_pausa)} minutos. Con «Atender yo» se calla hasta que lo devuelvas. El asistente recuerda cada conversación y deduce si es cliente, familiar o amigo; si se equivoca, cámbialo en «Es». Solo con quienes marques como Amigo usa tu forma de escribir.</p></details>
-${filtros}${filas ? `<ul class="chats">${filas}</ul>` : '<p class="vacio">Aquí verás cada chat cuando alguien te escriba.</p>'}
-</section>${desvincular}`;
+  const desvincular = conectado
+    ? `<div class="desvincular"><p>El asistente responde desde tu WhatsApp vinculado.</p><form method="post" action="/desconectar" onsubmit="return confirm('¿Desvincular este WhatsApp? El asistente dejará de responder.')"><button class="sec">Desvincular WhatsApp</button></form></div>`
+    : '';
+  const ayuda = `<p class="nota" style="margin:0;color:var(--tenue);font-size:.85rem">Si le escribes tú desde el celular, el asistente se calla ${esc(a.minutos_pausa)} minutos en ese chat. Con el botón Atender yo se calla hasta que lo devuelvas.</p>`;
+
+  const detalle = elegido
+    ? fichaChat(elegido, d, ctx, ahora) + desvincular + ayuda
+    : `<div class="vacio">Aquí verás cada chat cuando alguien te escriba. Mientras tanto, pruébalo con el botón Probar el asistente de arriba.</div>${desvincular}`;
+
+  return `<h1 class="oculto">Conversaciones</h1>
+${empezar || vincular ? `<div class="inicio-pasos">${empezar}${vincular}</div>` : ''}
+<div class="bandeja${d.chat && elegido ? ' con-detalle' : ''}">
+<aside class="lista-chats" aria-labelledby="t-chats"><div class="lista-cabeza"><h2 id="t-chats">Conversaciones <small>${d.chats.length}</small></h2>${buscar}${filtros}</div>
+${filas ? `<ul class="filas">${filas}</ul>` : '<p class="sin-chats">Todavía no te escribe nadie.</p>'}
+${ctx.waba}</aside>
+<section class="detalle" aria-label="Chat elegido">${detalle}</section>
+</div>`;
 }
 
 // Franja para que la IA llene los campos con lo que ya sabe. Oculta si no hay documentos
@@ -439,11 +586,11 @@ function vistaConocimiento(d, ctx) {
     .join('');
 
   return `<div class="cabeza"><h1>Lo que sabe tu asistente</h1><p>Responde solo con lo que pongas aquí. Si algo no está, le pasa el chat a una persona en vez de inventar.</p></div>
-${d.documentoAgregado ? '<p class="aviso" role="status">Documento agregado. Pruébalo con una pregunta en «Pruébalo aquí».</p>' : ''}
+${d.documentoAgregado ? '<p class="aviso" role="status">Documento agregado. Pruébalo con el botón Probar el asistente.</p>' : ''}
 ${d.errorDocumento ? `<p class="aviso mal" role="alert">${esc(d.errorDocumento)}</p>` : ''}
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
 
-<section class="panel" aria-labelledby="t-docs"><header><h2 id="t-docs">Documentos</h2>
+<div class="conoc"><section class="panel" aria-labelledby="t-docs"><header><h2 id="t-docs">Documentos</h2>
 <p>Tu página web, catálogos, cartas, listas de precios, manuales o un libro entero. En cada mensaje el asistente busca las partes que tienen que ver con la pregunta del cliente.</p></header>
 <form class="web" id="form-web" style="margin:0"><label class="oculto" for="url-web">Dirección de tu página web</label><input type="text" inputmode="url" id="url-web" name="url" placeholder="https://minegocio.com" maxlength="500" required><button id="boton-web">Leer mi web</button></form>
 <p class="bajada" style="margin:-8px 0 0">La IA recorre hasta 25 páginas de tu sitio y arma la ficha del negocio: servicios, precios, horario, contacto y preguntas frecuentes.</p>
@@ -466,7 +613,7 @@ ${barraProponer(d, 'estos datos')}
 <textarea class="grande" id="informacion" name="informacion" maxlength="30000" placeholder="Pollo a la brasa: 1/4 S/ 18, 1/2 S/ 32, entero S/ 60.&#10;Delivery a Miraflores y San Isidro: S/ 5.&#10;Pagos: Yape, Plin y efectivo.&#10;Dirección: Av. Larco 123, Miraflores.">${esc(a.informacion)}</textarea></div>
 <div class="campo"><label for="horario">Horario de atención</label><textarea id="horario" name="horario" maxlength="1000" placeholder="Lunes a sábado de 12:00 a 22:00. Domingo cerrado.">${esc(a.horario)}</textarea></div>
 <p class="acciones"><button>Guardar cambios</button></p>
-</form>`;
+</form></div>`;
 }
 
 // Inicio de sesión de agy: el servidor muestra el enlace de Google y el dueño pega el código.
@@ -520,7 +667,7 @@ function vistaAjustes(d, ctx) {
 
   return `<div class="cabeza"><h1>Ajustes</h1><p>Qué IA usa el asistente y cómo atiende.</p></div>
 ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
-<nav class="saltos" aria-label="Partes de Ajustes"><a href="#ia">Inteligencia artificial</a><a href="#atiende">Cómo atiende</a><a href="#yo">Responder como tú</a></nav>
+<div class="dos-col"><nav class="saltos" aria-label="Partes de Ajustes"><a href="#ia">Inteligencia artificial</a><a href="#atiende">Cómo atiende</a><a href="#yo">Responder como tú</a></nav>
 <form method="post" action="/ajustes"><input type="hidden" name="vista" value="ajustes"><input type="hidden" name="bot_activo_campo" value="1">
 
 <section class="panel" id="ia" aria-labelledby="t-ia"><header><h2 id="t-ia">Inteligencia artificial</h2><p>La IA que escribe las respuestas.</p></header>
@@ -559,7 +706,7 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 <textarea id="estilo_dueno" name="estilo_dueno" maxlength="2000" placeholder="Escribo corto, sin mayúsculas, tuteo a todos. Uso «jaja» y pocos emojis. A mi mamá le digo «ma».">${esc(a.estilo_dueno)}</textarea></div>
 </section>
 <div class="guardar"><p>Los cambios se aplican al guardar.</p><button>Guardar cambios</button></div>
-</form>`;
+</form></div>`;
 }
 
 const SCRIPT_AJUSTES = `const sel=document.getElementById('proveedor'),ayuda=document.getElementById('ayuda-clave');
@@ -625,10 +772,17 @@ formWeb.addEventListener('submit',async e=>{
   botonWeb.disabled=false;
 });`;
 
-const SCRIPT_FILTROS = `document.querySelectorAll('[data-filtro]').forEach((b)=>b.addEventListener('click',()=>{
-  document.querySelectorAll('[data-filtro]').forEach((o)=>o.setAttribute('aria-pressed',String(o===b)));
-  document.querySelectorAll('.chats>li').forEach((li)=>{li.hidden=b.dataset.filtro!=='todos'&&li.dataset.quien!==b.dataset.filtro;});
-}));`;
+const SCRIPT_FILTROS = `const filas=[...document.querySelectorAll('.filas>li')];let filtroActual='todos';
+function aplicar(){const q=(document.getElementById('buscar')?.value||'').trim().toLowerCase();
+  filas.forEach((li)=>{const pasa=filtroActual==='todos'||(filtroActual==='espera'?li.dataset.espera==='si':li.dataset.quien===filtroActual);li.hidden=!pasa||(q&&!li.dataset.buscar.includes(q));});}
+document.querySelectorAll('[data-filtro]').forEach((b)=>b.addEventListener('click',()=>{filtroActual=b.dataset.filtro;
+  document.querySelectorAll('[data-filtro]').forEach((o)=>o.setAttribute('aria-pressed',String(o===b)));aplicar();}));
+document.getElementById('buscar')?.addEventListener('input',aplicar);
+document.querySelector('.fila[aria-current]')?.scrollIntoView({block:'nearest'});`;
+
+const SCRIPT_PROBAR = `const dlg=document.getElementById('probar');
+document.querySelectorAll('[data-abrir-probar]').forEach((b)=>b.addEventListener('click',()=>{dlg.show();dlg.querySelector('input[name=pregunta]').focus();}));
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&dlg.open)dlg.close();});`;
 
 const SCRIPT_QR = `const TEXTOS={open:['open','WhatsApp conectado'],connecting:['espera','Esperando que escanees el código'],close:['espera','WhatsApp sin conectar']};
 async function verQR(){
@@ -654,13 +808,14 @@ export function paginaPanel(d) {
   const est = estadoConexion(d.estado);
   const nombre = a.nombre_negocio || 'Mi negocio';
   const nDocs = (d.documentos || []).length;
+  const sinResponder = d.chats.filter(esperaRespuesta).length;
 
   const enlaces = [
-    ['inicio', 'Inicio', d.chats.length ? `${d.chats.length} chats` : ''],
+    ['inicio', 'Conversaciones', sinResponder ? `${sinResponder} sin responder` : d.chats.length ? String(d.chats.length) : ''],
     ['conocimiento', 'Lo que sabe', nDocs ? `${nDocs} doc.` : ''],
     ['ajustes', 'Ajustes', ctx.iaLista ? '' : usaAgy(a) ? 'falta iniciar sesión' : 'falta la clave'],
   ]
-    .map(([k, t, n]) => `<a href="/?ver=${k}"${vista === k ? ' aria-current="page"' : ''}>${t}${n ? `<small${n.startsWith('falta') ? ' class="alerta"' : ''}>${esc(n)}</small>` : ''}</a>`)
+    .map(([k, t, n]) => `<a href="/?ver=${k}"${vista === k ? ' aria-current="page"' : ''}>${t}${n ? `<small${n.startsWith('falta') || n.endsWith('sin responder') ? ' class="alerta"' : ''}>${esc(n)}</small>` : ''}</a>`)
     .join('');
 
   let burbujas = '<p class="nota">Escribe como si fueras un cliente. No se envía nada por WhatsApp.</p>';
@@ -671,32 +826,37 @@ export function paginaPanel(d) {
         : `<div class="burbuja bot">${esc(d.prueba.respuesta)}</div>`);
   }
 
+  ctx.waba = `<div class="waba" role="complementary" aria-labelledby="t-waba"><p class="titulo" id="t-waba">¿Atienden varias personas el mismo WhatsApp?</p>
+<ul><li>Bandeja compartida para todo el equipo</li><li>Reparto de chats y tiempos de respuesta</li><li>Campañas con tope de gasto y varios números</li></ul>
+<p class="precio">WabaOmni: 14 días gratis, sin tarjeta. Luego $6 una sola vez con tu número.</p>
+<a class="ir" href="${WABAOMNI}" target="_blank" rel="noopener">Probar WabaOmni gratis</a></div>`;
+
   const contenido = vista === 'conocimiento' ? vistaConocimiento(d, ctx) : vista === 'ajustes' ? vistaAjustes(d, ctx) : vistaInicio(d, ctx);
-  const guardadoInicio = vista === 'inicio' && d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : '';
+  const guardadoInicio = vista === 'inicio' && d.guardado ? '<p class="aviso" role="status" style="margin:16px clamp(18px,4vw,48px) 0">Cambios guardados.</p>' : '';
 
   const scripts = [
     vista === 'ajustes' ? SCRIPT_AJUSTES + '\n' + SCRIPT_PROPONER : '',
     vista === 'conocimiento' ? SCRIPT_DOCUMENTOS + '\n' + SCRIPT_PROPONER + '\n' + SCRIPT_WEB : '',
     vista === 'inicio' ? SCRIPT_FILTROS : '',
+    SCRIPT_PROBAR,
     ctx.conectado ? '' : SCRIPT_QR,
   ].join('\n');
 
+  const marca = '<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#14171d"/><path d="M20 6h8v7h7v7h7v8h-7v7h-7v7h-8v-7h-7v-7H6v-8h7v-7h7z M21 21h6v6h-6z" fill="#25D366" fill-rule="evenodd"/></svg>';
   const cuerpo = `<div class="app">
-<aside class="riel">
-<div class="identidad"><p class="marca">Asistente de WhatsApp gratis</p><a class="patrocinio" href="${WABAOMNI}" target="_blank" rel="noopener"><span>Patrocinado por</span>${LOGO}</a><p class="negocio">${esc(nombre)}</p>
-<p class="estado ${est.clase}" id="estado"><span class="punto"></span><span id="estado-texto">${esc(est.texto)}</span></p></div>
+<header class="barra">
+<div class="quien">${marca}<div><p class="negocio">${esc(nombre)}</p><p class="estado ${est.clase}" id="estado"><span class="punto"></span><span id="estado-texto">${esc(est.texto)}</span></p></div></div>
 <nav class="vistas" aria-label="Secciones del panel">${enlaces}</nav>
-<section class="chat" aria-labelledby="t-probar"><h2 id="t-probar">Pruébalo aquí</h2>
-<div class="burbujas" aria-live="polite">${burbujas}</div>
-<form method="post" action="/probar" class="escribir"><input type="hidden" name="vista" value="${vista}"><input type="text" name="pregunta" placeholder="¿Tienen delivery a Surco?" maxlength="1000" aria-label="Mensaje de prueba"><button>Enviar</button></form>
-</section>
-<div class="waba" role="complementary" aria-labelledby="t-waba"><p class="titulo" id="t-waba">¿Atienden varias personas el mismo WhatsApp?</p>
-<ul><li>Bandeja compartida para todo el equipo</li><li>Reparto de chats y tiempos de respuesta</li><li>Campañas con tope de gasto y varios números</li></ul>
-<p class="precio">WabaOmni: 14 días gratis, sin tarjeta. Luego $6 una sola vez con tu número.</p>
-<a class="ir" href="${WABAOMNI}" target="_blank" rel="noopener">Probar WabaOmni gratis</a></div>
-<form method="post" action="/salir" class="salir"><button>Cerrar sesión</button></form>
-</aside>
-<main class="trabajo">${guardadoInicio}${contenido}</main>
+<div class="lado"><a class="patrocinio" href="${WABAOMNI}" target="_blank" rel="noopener"><span>Patrocinado por</span>${LOGO}</a>
+<button type="button" class="probar" data-abrir-probar>Probar<span class="largo"> el asistente</span></button>
+<form method="post" action="/salir" class="salir"><button>Salir</button></form></div>
+</header>
+<dialog class="probar" id="probar" aria-labelledby="t-probar"${d.prueba ? ' open' : ''}>
+<div class="probar-cabeza"><div><h2 id="t-probar">Probar el asistente</h2><p>Escribe como si fueras un cliente. No se envía nada por WhatsApp.</p></div><form method="dialog"><button class="sec">Cerrar</button></form></div>
+<div class="burbujas chat" aria-live="polite">${d.prueba ? burbujas : ''}</div>
+<form method="post" action="/probar" class="escribir"><input type="hidden" name="vista" value="${vista}"><input type="hidden" name="chat" value="${esc(d.chat || '')}"><input type="text" name="pregunta" placeholder="¿Tienen delivery a Surco?" maxlength="1000" aria-label="Mensaje de prueba"><button>Enviar</button></form>
+</dialog>
+<main class="trabajo${vista === 'inicio' ? ' bandeja-vista' : ''}">${guardadoInicio}${contenido}${vista === 'inicio' ? '' : `<div style="max-width:420px;margin-top:40px">${ctx.waba}</div>`}</main>
 </div>
 <script>${scripts}</script>`;
   return documento(`${nombre}: asistente de WhatsApp`, cuerpo);

@@ -344,7 +344,8 @@ function programarRespuesta(jid) {
   );
 }
 
-export async function responderChat(jid) {
+// inmediato: el dueño pidió responder desde el panel; se salta la espera de "lectura".
+export async function responderChat(jid, { inmediato = false } = {}) {
   if (ocupados.has(jid)) {
     programarRespuesta(jid);
     return { estado: 'ocupado' };
@@ -363,7 +364,7 @@ export async function responderChat(jid) {
 
     // Ritmo de una persona: ve el mensaje, lo lee, lo marca como leído y recién escribe.
     const natural = ajustes.ritmo !== 'rapido';
-    if (natural) {
+    if (natural && !inmediato) {
       await esperar(tiempoLectura(ultimo.texto));
       const ahora = await db.leerChat(jid);
       if (!ahora || ahora.estado !== 'bot') return { estado: 'chat-con-humano' };

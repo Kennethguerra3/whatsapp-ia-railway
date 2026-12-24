@@ -383,7 +383,8 @@ export async function listarChats(limite = 100) {
     `SELECT c.jid, c.nombre, c.estado, c.pausado_hasta, c.actualizado,
             coalesce(k.relacion, '') AS relacion, coalesce(k.resumen, '') AS resumen,
             coalesce(k.objetivo, '') AS objetivo, coalesce(k.estilo, '') AS estilo, coalesce(k.genero, '') AS genero,
-            (SELECT texto FROM asistente.mensajes m WHERE m.jid = c.jid ORDER BY id DESC LIMIT 1) AS ultimo
+            (SELECT texto FROM asistente.mensajes m WHERE m.jid = c.jid ORDER BY id DESC LIMIT 1) AS ultimo,
+            (SELECT rol FROM asistente.mensajes m WHERE m.jid = c.jid AND m.rol <> 'automático' ORDER BY id DESC LIMIT 1) AS ultimo_rol
        FROM asistente.chats c LEFT JOIN asistente.contactos k ON k.jid = c.jid
       ORDER BY c.actualizado DESC LIMIT $1`,
     [limite],

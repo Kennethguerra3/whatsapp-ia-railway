@@ -3,7 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { procesarEvento, buscarLids } from './bot.js';
+import { procesarEvento, buscarLids, responderChat } from './bot.js';
 import { PROVEEDORES, responder, listarModelos, completar, usaAgy, modoMedios } from './ia.js';
 
 const MEDIOS = ['agy', 'gemini'];
@@ -295,7 +295,7 @@ async function manejar(req, res) {
   if (req.method === 'POST' && !mismoOrigen(req)) return enviar(res, 403, 'Origen no permitido', 'text/plain');
 
   if (ruta === '/' && req.method === 'GET') {
-    return enviar(res, 200, paginaPanel(await datosPanel({ vista: VISTAS.includes(url.searchParams.get('ver')) ? url.searchParams.get('ver') : 'inicio', guardado: url.searchParams.has('guardado'), documentoAgregado: url.searchParams.has('documento') })));
+    return enviar(res, 200, paginaPanel(await datosPanel({ vista: VISTAS.includes(url.searchParams.get('ver')) ? url.searchParams.get('ver') : 'inicio', guardado: url.searchParams.has('guardado'), documentoAgregado: url.searchParams.has('documento'), chat: url.searchParams.get('chat') || '', respuesta: url.searchParams.get('respuesta') || '', errorResponder: url.searchParams.get('error') || '' })));
   }
 
   if (ruta === '/qr.json' && req.method === 'GET') {
@@ -426,9 +426,9 @@ async function manejar(req, res) {
       const ejemplos = ajustes.como_dueno === 'si' ? await db.ejemplosDelDueno('') : [];
       const r = await responder(ajustes, hist, documentos, { ejemplos });
       const respuesta = r.derivar ? `${r.texto || ajustes.mensaje_derivar}\n\n[Aquí el asistente pasaría el chat a una persona. Motivo: ${r.motivo || 'sin motivo'}]` : r.texto;
-      return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, respuesta } })));
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), chat: form.get('chat') || '', prueba: { pregunta, respuesta } })));
     } catch (e) {
-      return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), prueba: { pregunta, error: e.message } })));
+      return enviar(res, 200, paginaPanel(await datosPanel({ vista: form.get('vista'), chat: form.get('chat') || '', prueba: { pregunta, error: e.message } })));
     }
   }
 
@@ -467,22 +467,41 @@ async function manejar(req, res) {
     }
   }
 
+  // Responde ya el último mensaje sin contestar (por ejemplo, los que fallaron con una clave vencida).
+  if (ruta === '/chat/responder') {
+    const jid = form.get('jid') || '';
+    if (!jid || !(await db.existeChat(jid))) return enviar(res, 303, '', 'text/plain', { Location: '/' });
+    const volver = (q) => enviar(res, 303, '', 'text/plain', { Location: `/?chat=${encodeURIComponent(jid)}&${q}` });
+    const tarea = responderChat(jid, { inmediato: true });
+    tarea.catch((e) => console.error(`Error respondiendo a ${jid} desde el panel: ${e.message}`));
+    try {
+      // Con ritmo natural el envío tarda lo que tarda en "escribir"; no se hace esperar al panel más de 25 s.
+      const r = await Promise.race([tarea, new Promise((ok) => setTimeout(() => ok({ estado: 'en-curso' }), 25000))]);
+      return volver(`respuesta=${encodeURIComponent(r.estado)}`);
+    } catch (e) {
+      return volver(`error=${encodeURIComponent(String(e.message).slice(0, 300))}`);
+    }
+  }
+
   if (ruta === '/chat/estado') {
     const jid = form.get('jid') || '';
+    const aqui = jid ? `/?chat=${encodeURIComponent(jid)}` : '/';
     const estado = form.get('estado') === 'humano' ? 'humano' : 'bot';
     if (jid) await db.cambiarEstado(jid, estado);
-    return enviar(res, 303, '', 'text/plain', { Location: '/' });
+    return enviar(res, 303, '', 'text/plain', { Location: aqui });
   }
 
   if (ruta === '/chat/relacion') {
     const jid = form.get('jid') || '';
+    const aqui = jid ? `/?chat=${encodeURIComponent(jid)}` : '/';
     const relacion = form.get('relacion') || '';
     if (jid && (relacion === '' || relacion in RELACIONES)) await db.fijarRelacion(jid, relacion);
-    return enviar(res, 303, '', 'text/plain', { Location: '/' });
+    return enviar(res, 303, '', 'text/plain', { Location: aqui });
   }
 
   if (ruta === '/chat/indicaciones') {
     const jid = form.get('jid') || '';
+    const aqui = jid ? `/?chat=${encodeURIComponent(jid)}` : '/';
     if (jid) {
       await db.guardarIndicaciones(jid, {
         objetivo: form.get('objetivo') || '',
@@ -490,16 +509,17 @@ async function manejar(req, res) {
         genero: form.get('genero') || '',
       });
     }
-    return enviar(res, 303, '', 'text/plain', { Location: '/' });
+    return enviar(res, 303, '', 'text/plain', { Location: aqui });
   }
 
   if (ruta === '/chat/unir') {
     const lid = form.get('lid') || '';
+    const aqui = form.get('telefono') ? `/?chat=${encodeURIComponent(form.get('telefono'))}` : '/';
     const telefono = form.get('telefono') || '';
     if (lid.endsWith('@lid') && telefono.endsWith('@s.whatsapp.net') && (await db.existeChat(lid)) && (await db.existeChat(telefono))) {
       await db.unirAlias(lid, telefono);
     }
-    return enviar(res, 303, '', 'text/plain', { Location: '/' });
+    return enviar(res, 303, '', 'text/plain', { Location: aqui });
   }
 
   if (ruta === '/desconectar') {
