@@ -31,11 +31,22 @@ test('el prompt lleva lo que se sabe del contacto', () => {
 
 test('modo responder como el dueño', () => {
   assert.equal(bloqueComoDueno({ como_dueno: 'no' }, ['hola']), '');
-  const b = bloqueComoDueno({ como_dueno: 'si', nombre_dueno: 'Kenneth', estilo_dueno: 'Escribo corto' }, ['ya pe', '  ']);
+  const aj = { como_dueno: 'si', nombre_dueno: 'Kenneth', estilo_dueno: 'Escribo corto' };
+  const b = bloqueComoDueno(aj, ['ya pe', '  '], { relacion: 'amigo' });
   assert.match(b, /RESPONDES COMO KENNETH/);
   assert.match(b, /no lo niegues/);
   assert.match(b, /Escribo corto/);
   assert.match(b, /- ya pe$/);
+  // Sin marcar como amigo (cliente, familiar, sin dato): ni el estilo ni los ejemplos, y se escribe correcto.
+  for (const contacto of [{ relacion: 'cliente' }, { relacion: 'familiar' }, { relacion: '' }, null]) {
+    const n = bloqueComoDueno(aj, ['ya pe'], contacto);
+    assert.match(n, /RESPONDES COMO KENNETH/);
+    assert.ok(!n.includes('Escribo corto'));
+    assert.ok(!n.includes('- ya pe'));
+    assert.match(n, /Sin jerga/);
+  }
+  assert.match(armarPrompt(aj, new Date(), '', { contacto: { relacion: 'amigo' }, ejemplos: ['ya pe'] }), /Escribo corto/);
+  assert.ok(!armarPrompt(aj, new Date(), '', { contacto: { relacion: 'cliente' }, ejemplos: ['ya pe'] }).includes('Escribo corto'));
   const m = armarMensajes({ como_dueno: 'si' }, [{ rol: 'dueño', texto: 'ya voy' }]);
   assert.equal(m[1].content, 'ya voy');
   assert.match(armarMensajes({}, [{ rol: 'dueño', texto: 'ya voy' }])[1].content, /^\[Respondió/);

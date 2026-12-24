@@ -38,7 +38,7 @@ export function armarPrompt(ajustes, ahora = new Date(), documentos = '', extra 
   const partes = [];
   partes.push((ajustes.instrucciones || '').trim() || 'Eres el asistente de atención al cliente de este negocio en WhatsApp.');
   partes.push(`Nombre del negocio: ${ajustes.nombre_negocio || 'el negocio'}.`);
-  const comoDueno = bloqueComoDueno(ajustes, extra.ejemplos);
+  const comoDueno = bloqueComoDueno(ajustes, extra.ejemplos, extra.contacto);
   if (comoDueno) partes.push(comoDueno);
   const delChat = bloqueChat(extra.contacto);
   if (delChat) partes.push(delChat);

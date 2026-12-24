@@ -95,7 +95,9 @@ export function bloqueChat(contacto) {
 }
 
 // Instrucciones para responder como el dueño, con ejemplos reales de cómo escribe.
-export function bloqueComoDueno(ajustes, ejemplos = []) {
+// El estilo personal (jerga, sin mayúsculas, errores de tipeo) y los ejemplos reales
+// solo van con los contactos marcados como amigo; con el resto se escribe correcto.
+export function bloqueComoDueno(ajustes, ejemplos = [], contacto = null) {
   if (ajustes.como_dueno !== 'si') return '';
   const nombre = (ajustes.nombre_dueno || '').trim() || 'el dueño de este número';
   const partes = [
@@ -115,8 +117,15 @@ FORMA DE ESCRIBIR EN WHATSAPP:
 - No cierres cada mensaje con una pregunta de servicio como "¿en qué te ayudo?", "¿algo más?" o "¿hay algo que te interese?". Con familiares y amigos, nunca.
 - Nunca seas cortante, burlón ni a la defensiva, aunque te hagan preguntas personales: responde con amabilidad o di que ${nombre} lo contesta luego.`,
   ];
+  if (contacto?.relacion !== 'amigo') {
+    partes.push(`CON ESTE CONTACTO (no está marcado como amigo):
+- Escribe bien: mayúscula al inicio, puntuación y sin errores de tipeo.
+- Sin jerga ni muletillas ("pe", "pos", "firme", "ya fue", "chola", "causa", "jaja").
+- Cercano y amable, breve, tuteando solo si el contacto tutea.`);
+    return partes.join('\n\n');
+  }
   const estilo = (ajustes.estilo_dueno || '').trim();
-  if (estilo) partes.push(`CÓMO ESCRIBE ${nombre.toUpperCase()} (según el propio dueño):\n${estilo}`);
+  if (estilo) partes.push(`CÓMO ESCRIBE ${nombre.toUpperCase()} CON SUS AMIGOS (según el propio dueño):\n${estilo}`);
   const lista = ejemplos.map((e) => String(e || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (lista.length) partes.push(`EJEMPLOS REALES DE CÓMO ESCRIBE (imita el estilo, no copies el contenido):\n${lista.map((e) => `- ${e}`).join('\n')}`);
   return partes.join('\n\n');
