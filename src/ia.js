@@ -53,8 +53,21 @@ export function armarPrompt(ajustes, ahora = new Date(), documentos = '', extra 
   return partes.join('\n\n');
 }
 
+// Cuando en el chat aparece el enlace de la plantilla (lo compartió el dueño o el
+// aviso), la IA tiene que poder explicar qué es si el contacto pregunta.
+const RUTA_PLANTILLA = 'railway.com/deploy/asistente-de-whatsapp-con-ia';
+export const SOBRE_LA_PLANTILLA = `SOBRE EL ENLACE DEL ASISTENTE: en esta conversación aparece el enlace https://${RUTA_PLANTILLA}. Es la plantilla del asistente de WhatsApp con IA, el mismo que contesta este WhatsApp. Si el contacto pregunta qué es o para qué sirve, explícaselo con ganas y en pocas líneas, con estos datos:
+- Es un asistente que responde solo los mensajes de tu WhatsApp, a cualquier hora.
+- Escucha las notas de voz, lee fotos y PDF, y contesta con IA (Claude u otra que elijas).
+- Se instala en Railway desde ese enlace en unos minutos, sin programar, y se conecta escaneando un código QR, como WhatsApp Web.
+- Tiene un panel para darle la información de tu negocio, decidir qué chats atiende y tomar tú un chat cuando quieras.
+- Es de código abierto.
+Invítalo a probarlo desde el enlace. No des precios ni prometas que es gratis.`;
+
 export function armarMensajes(ajustes, historial, documentos = '', extra = {}) {
-  const mensajes = [{ role: 'system', content: armarPrompt(ajustes, new Date(), documentos, extra) }];
+  let sistema = armarPrompt(ajustes, new Date(), documentos, extra);
+  if (historial.some((m) => String(m.texto || '').includes(RUTA_PLANTILLA))) sistema += `\n\n${SOBRE_LA_PLANTILLA}`;
+  const mensajes = [{ role: 'system', content: sistema }];
   for (const m of historial) {
     if (m.rol === 'cliente') mensajes.push({ role: 'user', content: m.texto });
     else if (m.rol === 'bot') mensajes.push({ role: 'assistant', content: m.texto });
@@ -234,7 +247,8 @@ export function ajustesMedios(ajustes) {
   if (modo === 'gemini') {
     return { ...ajustes, ia_url: URL_GEMINI, ia_modelo: String(ajustes.audio_modelo || '').trim() || 'gemini-3.8-flash', ia_clave: String(ajustes.audio_clave).trim() };
   }
-  if (modo === 'agy') return { ...ajustes, proveedor: 'agy', ia_url: 'agy', ia_modelo: PROVEEDORES.agy.modelo, ia_clave: '' };
+  // Leer un audio o una imagen no necesita razonar: con esfuerzo bajo Gemini contesta mucho antes.
+  if (modo === 'agy') return { ...ajustes, proveedor: 'agy', ia_url: 'agy', ia_modelo: PROVEEDORES.agy.modelo, ia_clave: '', agy_esfuerzo: 'low' };
   return ajustes;
 }
 

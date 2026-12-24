@@ -8,7 +8,7 @@
 // - Varios mensajes seguidos del cliente se responden juntos (espera corta).
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { responder, completar, describirImagen, transcribirAudio, leerDocumento, iaConfigurada } from './ia.js';
+import { responder, completar, describirImagen, transcribirAudio, leerDocumento, iaConfigurada, modoMedios } from './ia.js';
 import { contextoPara } from './documentos.js';
 import { resumirContacto, CADA_N_MENSAJES, aprenderEstilo, MIN_MENSAJES_ESTILO } from './memoria.js';
 
@@ -305,7 +305,9 @@ export async function medioATexto(datos, ajustes, ia = { describirImagen, transc
       return null;
     }
     if (clase === 'audio') {
+      const inicio = Date.now();
       const t = await ia.transcribirAudio(ajustes, medio);
+      console.log(`Nota de voz leída en ${Date.now() - inicio} ms (modo ${modoMedios(ajustes)}).`);
       if (t === null) {
         console.log('No se leyó una nota de voz: la IA configurada para leer no escucha audios.');
         return null;

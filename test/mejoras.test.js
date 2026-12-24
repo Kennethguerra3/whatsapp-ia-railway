@@ -158,3 +158,20 @@ test('retomarPendientes busca los chats de las últimas 2 horas y no programa na
   assert.equal(pedido, 120);
   assert.deepEqual(r, []);
 });
+
+test('si en el chat aparece el enlace de la plantilla, la IA sabe explicarlo', async () => {
+  const { armarMensajes, SOBRE_LA_PLANTILLA } = await import('../src/ia.js');
+  const con = armarMensajes({}, [
+    { rol: 'dueño', texto: 'https://railway.com/deploy/asistente-de-whatsapp-con-ia?utm_source=linkedin' },
+    { rol: 'cliente', texto: 'Q es' },
+  ]);
+  assert.ok(con[0].content.includes(SOBRE_LA_PLANTILLA));
+  const sin = armarMensajes({}, [{ rol: 'cliente', texto: 'hola' }]);
+  assert.ok(!sin[0].content.includes('SOBRE EL ENLACE DEL ASISTENTE'));
+});
+
+test('la lectura de medios con la cuenta de Google usa esfuerzo bajo', async () => {
+  const { ajustesMedios } = await import('../src/ia.js');
+  assert.equal(ajustesMedios({ proveedor: 'anthropic', medios: 'agy' }).agy_esfuerzo, 'low');
+  assert.equal(ajustesMedios({ proveedor: 'anthropic', audio_clave: 'x' }).agy_esfuerzo, undefined);
+});

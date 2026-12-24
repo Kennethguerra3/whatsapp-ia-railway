@@ -199,7 +199,7 @@ export async function consultar(ajustes, cuerpo, tiempo = 150000) {
       for (const a of archivos) await writeFile(join(carpeta, a.nombre), a.datos);
       const modelo = String(ajustes.ia_modelo || '').trim() || MODELO_AGY;
       const r = await ejecutar(
-        ['--mode', 'plan', '--disable-slash-commands', '--print-timeout', `${Math.round(tiempo / 1000) - 5}s`, '--model', modelo, '-p', prompt],
+        ['--mode', 'plan', '--disable-slash-commands', '--print-timeout', `${Math.round(tiempo / 1000) - 5}s`, '--model', modelo, ...(ajustes.agy_esfuerzo ? ['--effort', ajustes.agy_esfuerzo] : []), '-p', prompt],
         { cwd: carpeta, tiempo },
       );
       const salida = r.salida.trim();
