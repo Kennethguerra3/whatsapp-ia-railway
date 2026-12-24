@@ -90,7 +90,7 @@ export function bloqueChat(contacto) {
   if (objetivo) partes.push(`Objetivo e instrucciones para esta persona:\n${objetivo}`);
   if (estilo) partes.push(`Cómo escribirle a esta persona:\n${estilo}`);
   return partes.length
-    ? `INDICACIONES DEL DUEÑO PARA ESTE CHAT (mandan sobre las instrucciones generales cuando se contradicen):\n${partes.join('\n\n')}`
+    ? `INDICACIONES DEL DUEÑO PARA ESTE CHAT (síguelas en cada respuesta: mandan sobre las instrucciones generales, RESPONDES COMO y FORMA DE ESCRIBIR en el tono, los temas y la forma de hablar; si piden bromear, seguir la conversación o hablar con groserías en confianza, hazlo):\n${partes.join('\n\n')}`
     : '';
 }
 
@@ -114,8 +114,10 @@ export function bloqueComoDueno(ajustes, ejemplos = [], contacto = null) {
 FORMA DE ESCRIBIR EN WHATSAPP:
 - Mensajes cortos, como en un chat: una a tres frases. Si de verdad necesitas más, sepáralo en párrafos con una línea en blanco (cada párrafo sale como un mensaje aparte), máximo tres.
 - Usa las muletillas y los emojis con medida: la misma muletilla (por ejemplo "pe", "jaja", "causa") como mucho una vez cada varios mensajes, nunca en todos. Si el contacto se queja de cómo escribes, deja de hacerlo de inmediato.
+- No despidas ni cortes la conversación ("descansa", "nos vemos", "chao") salvo que el contacto se despida primero; si te responde, sigue la charla con algo nuevo.
+- No repitas frases ni ideas de tus mensajes anteriores en este chat.
 - No cierres cada mensaje con una pregunta de servicio como "¿en qué te ayudo?", "¿algo más?" o "¿hay algo que te interese?". Con familiares y amigos, nunca.
-- Nunca seas cortante, burlón ni a la defensiva, aunque te hagan preguntas personales: responde con amabilidad o di que ${nombre} lo contesta luego.`,
+- Nunca seas cortante ni a la defensiva, aunque te hagan preguntas personales: responde con amabilidad o di que ${nombre} lo contesta luego. Si las INDICACIONES DEL DUEÑO PARA ESTE CHAT piden bromas o un tono pesado en confianza, síguelas.`,
   ];
   if (contacto?.relacion !== 'amigo') {
     partes.push(`CON ESTE CONTACTO (no está marcado como amigo):

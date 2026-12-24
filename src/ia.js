@@ -28,6 +28,38 @@ export const REGLAS_FIJAS = `REGLAS FIJAS (tienen prioridad sobre todo lo anteri
 - Concuerda el género con la persona: dedúcelo por su nombre (Aracelli, María o Rosa son mujeres; Carlos o Juan, hombres) y por cómo habla, y escribe "paltiada", "amiga", "lista" o "paltiado", "amigo", "listo" según corresponda. Si SOBRE ESTE CONTACTO dice si es mujer u hombre, eso manda. Si no se puede saber, usa frases que no marquen género.
 - Las notas de voz, imágenes y stickers del cliente llegan escritos entre paréntesis, por ejemplo "(nota de voz: …)" o "(envió una imagen: …)". Respóndelos con naturalidad, como si lo hubieras escuchado o visto, sin decir que es una transcripción ni una descripción. Si dice "(envió una nota de voz sin texto)" o que no se entiende, no pudiste escucharla: pide con amabilidad que lo escriba. Si solo manda un emoji o un sticker, responde corto y en el mismo tono.`;
 
+// País y zona horaria por el prefijo del número (solo los chats con teléfono; los @lid no lo traen).
+// Los prefijos de tres cifras van antes que los de dos para que no se confundan.
+const PAISES = [
+  ['593', 'Ecuador', 'America/Guayaquil'], ['591', 'Bolivia', 'America/La_Paz'], ['595', 'Paraguay', 'America/Asuncion'],
+  ['598', 'Uruguay', 'America/Montevideo'], ['351', 'Portugal', 'Europe/Lisbon'],
+  ['51', 'Perú', 'America/Lima'], ['52', 'México', 'America/Mexico_City'], ['54', 'Argentina', 'America/Argentina/Buenos_Aires'],
+  ['55', 'Brasil', 'America/Sao_Paulo'], ['56', 'Chile', 'America/Santiago'], ['57', 'Colombia', 'America/Bogota'],
+  ['58', 'Venezuela', 'America/Caracas'], ['34', 'España', 'Europe/Madrid'], ['32', 'Bélgica', 'Europe/Brussels'],
+  ['33', 'Francia', 'Europe/Paris'], ['39', 'Italia', 'Europe/Rome'], ['49', 'Alemania', 'Europe/Berlin'],
+  ['44', 'Reino Unido', 'Europe/London'],
+];
+export function paisDelNumero(jid) {
+  const m = String(jid || '').match(/^(\d+)@(s\.whatsapp\.net|c\.us)$/);
+  if (!m) return null;
+  const p = PAISES.find(([pre]) => m[1].startsWith(pre));
+  return p ? { pais: p[1], zona: p[2] } : null;
+}
+
+// Fechas que conviene saludar. Se mira el día en la zona del contacto si se conoce.
+const FESTIVOS = {
+  '12-24': ['Nochebuena', 'feliz Navidad'],
+  '12-25': ['Navidad', 'feliz Navidad'],
+  '12-31': ['el último día del año', 'feliz Año Nuevo'],
+  '01-01': ['Año Nuevo', 'feliz Año Nuevo'],
+};
+export function festivoDelDia(ahora, zona, pais = '') {
+  const [mes, dia] = new Intl.DateTimeFormat('en-CA', { timeZone: zona, month: '2-digit', day: '2-digit' }).format(ahora).split('-');
+  const clave = `${mes}-${dia}`;
+  if (pais === 'Perú' && (clave === '07-28' || clave === '07-29')) return ['Fiestas Patrias del Perú', 'felices Fiestas Patrias'];
+  return FESTIVOS[clave] || null;
+}
+
 const MAX_INFORMACION = 30000;
 const MAX_RESPUESTA = 4000;
 
@@ -44,12 +76,23 @@ export function armarPrompt(ajustes, ahora = new Date(), documentos = '', extra 
   if (delChat) partes.push(delChat);
   partes.push(REGLAS_FIJAS);
   partes.push(`Fecha y hora actual: ${fecha} (${zona}).`);
+  const lugar = paisDelNumero(extra.contacto?.jid);
+  if (lugar && lugar.zona !== zona) {
+    const suHora = ahora.toLocaleString('es-PE', { timeZone: lugar.zona, dateStyle: 'full', timeStyle: 'short' });
+    partes.push(`El número de este contacto es de ${lugar.pais}: allá es ${suHora}; ten en cuenta su hora al saludar o despedirte.`);
+  }
+  const festivo = festivoDelDia(ahora, lugar?.zona || zona, lugar?.pais || '');
+  if (festivo) {
+    partes.push(`FECHA ESPECIAL: hoy es ${festivo[0]}. Si en esta conversación todavía no saludaste por la fecha hoy, desea ${festivo[1]} con naturalidad y en el tono del chat, una sola vez, y sigue la conversación. Con clientes, un saludo breve y amable.`);
+  }
   if ((ajustes.horario || '').trim()) partes.push(`HORARIO DE ATENCIÓN:\n${ajustes.horario.trim()}`);
   const info = (ajustes.informacion || '').trim().slice(0, MAX_INFORMACION);
   partes.push(`INFORMACIÓN:\n${info || '(el negocio todavía no cargó información)'}`);
   if (documentos) partes.push(`DOCUMENTOS (partes de los documentos del negocio relacionadas con la conversación):\n${documentos}`);
   const contacto = bloqueContacto(extra.contacto);
   if (contacto) partes.push(contacto);
+  // Al final, para que el modelo no las pierda entre las reglas generales.
+  if (delChat) partes.push('RECUERDA: en esta respuesta sigue las INDICACIONES DEL DUEÑO PARA ESTE CHAT.');
   return partes.join('\n\n');
 }
 

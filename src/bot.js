@@ -521,7 +521,7 @@ export async function responderChat(jid, { inmediato = false } = {}) {
       db.leerContacto(jid).catch(() => null),
       ajustes.como_dueno === 'si' ? db.ejemplosDelDueno(jid).catch(() => []) : [],
     ]);
-    const r = await responder(ajustes, hist, documentos, { contacto: contacto || { nombre: chat.nombre }, ejemplos });
+    const r = await responder(ajustes, hist, documentos, { contacto: contacto || { jid, nombre: chat.nombre }, ejemplos });
     const msIA = Date.now() - inicio;
     let texto = r.texto;
     if (r.derivar) {
