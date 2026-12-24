@@ -11,7 +11,7 @@ COPY src ./src
 # Antigravity CLI (agy), el programa oficial de Google, para responder con la
 # suscripción de Gemini del dueño sin clave de API. Si la instalación falla, la
 # imagen se construye igual y el panel avisa que agy no está instalado.
-RUN su node -s /bin/sh -c 'export HOME=/home/node; curl -fsSL https://antigravity.google/cli/install.sh | bash' \
+RUN su node -s /bin/sh -c 'export HOME=/home/node; curl -fsSL https://antigravity.google/cli/install.sh | bash && /home/node/.local/bin/agy --version' \
   || echo "Aviso: no se pudo instalar Antigravity CLI"
 ENV AGY_BIN=/home/node/.local/bin/agy AGY_HOME=/datos/agy
 

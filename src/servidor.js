@@ -574,6 +574,7 @@ async function iniciar() {
   setInterval(() => db.limpiarViejos().catch(() => {}), 6 * 3600 * 1000);
   // Une los chats duplicados (@lid y número) que ya estén en la base.
   setTimeout(buscarLids, 20000);
+  agy.ejecutar(['--version'], { tiempo: 15000 }).then((r) => console.log(`Antigravity CLI: ${`${r.salida}\n${r.error}`.trim().split('\n')[0] || 'sin respuesta'}`));
   // Responde lo que quedó pendiente antes del reinicio, cuando Evolution ya está lista.
   setTimeout(() => retomarPendientes().catch((e) => console.error('No se pudieron retomar los chats pendientes:', e.message)), 15000);
   setInterval(buscarLids, 30 * 60 * 1000);

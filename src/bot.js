@@ -310,7 +310,9 @@ export async function medioATexto(datos, ajustes, ia = { describirImagen, transc
         console.log('No se leyó una nota de voz: la IA configurada para leer no escucha audios.');
         return null;
       }
-      return t && t !== '(inaudible)' ? `(nota de voz: ${t.slice(0, 3000)})` : '(envió una nota de voz que no se entiende)';
+      if (t && t !== '(inaudible)') return `(nota de voz: ${t.slice(0, 3000)})`;
+      console.log(`Gemini no entendió una nota de voz (${medio.mimetype || 'sin tipo'}, ${Math.round(String(medio.base64 || '').length * 0.75 / 1024)} KB). Respondió: ${String(t || '(vacío)').slice(0, 200)}`);
+      return '(envió una nota de voz que no se entiende)';
     }
     if (clase === 'documento') {
       const nombre = nombreDocumento(datos.message);
