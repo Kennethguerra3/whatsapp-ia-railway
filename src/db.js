@@ -8,7 +8,7 @@ if (!url) {
   process.exit(1);
 }
 
-export const pool = new pg.Pool({ connectionString: url, max: 5 });
+export const pool = new pg.Pool({ connectionString: url, max: 10 });
 
 export async function prepararBase() {
   await pool.query(`
@@ -63,6 +63,13 @@ export async function prepararBase() {
     ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS objetivo text NOT NULL DEFAULT '';
     ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS estilo text NOT NULL DEFAULT '';
     ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS genero text NOT NULL DEFAULT '';
+    ALTER TABLE asistente.contactos ADD COLUMN IF NOT EXISTS promo_enviada timestamptz;
+    CREATE TABLE IF NOT EXISTS asistente.fallas (
+      id bigserial PRIMARY KEY,
+      jid text NOT NULL DEFAULT '',
+      detalle text NOT NULL,
+      creado timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS asistente.alias (
       lid text PRIMARY KEY,
       telefono text NOT NULL
@@ -191,6 +198,15 @@ export const AJUSTES_POR_DEFECTO = {
   como_dueno: 'no',
   nombre_dueno: '',
   estilo_dueno: '',
+  // Te escribe a tu propio WhatsApp cuando el asistente te pasa un chat.
+  avisar_derivados: 'si',
+  // Horas en que contesta: 'siempre' o 'horas' (de bot_desde a bot_hasta, los días de bot_dias; 0 = domingo).
+  horario_bot: 'siempre',
+  bot_desde: '08:00',
+  bot_hasta: '22:00',
+  bot_dias: '1,2,3,4,5,6,0',
+  // Si un contacto habla de que es un bot, le cuenta dónde crear uno igual (como mucho una vez al mes).
+  promo_plantilla: 'si',
 };
 
 export async function leerAjustes() {
@@ -378,6 +394,19 @@ export async function historial(jid, limite = 20) {
   return rows.reverse();
 }
 
+// Chats que atiende el asistente cuyo último mensaje (sin contar los automáticos)
+// es del contacto y llegó en los últimos minutos.
+export async function chatsSinResponder(minutos = 120) {
+  const { rows } = await pool.query(
+    `SELECT c.jid FROM asistente.chats c
+      WHERE c.estado = 'bot'
+        AND (SELECT m.rol FROM asistente.mensajes m WHERE m.jid = c.jid AND m.rol <> 'automático' ORDER BY m.id DESC LIMIT 1) = 'cliente'
+        AND (SELECT max(m.creado) FROM asistente.mensajes m WHERE m.jid = c.jid AND m.rol = 'cliente') > now() - make_interval(mins => $1::int)`,
+    [minutos],
+  );
+  return rows.map((r) => r.jid);
+}
+
 export async function listarChats(limite = 100) {
   const { rows } = await pool.query(
     `SELECT c.jid, c.nombre, c.estado, c.pausado_hasta, c.actualizado,
@@ -474,4 +503,43 @@ export async function fueEnviadoPorBot(id) {
 
 export async function limpiarViejos() {
   await pool.query(`DELETE FROM asistente.enviados WHERE creado < now() - interval '2 days'`);
+  await pool.query(`DELETE FROM asistente.fallas WHERE creado < now() - interval '7 days'`);
+}
+
+// ---------- Fallas al responder ----------
+// Se anotan para avisar en el panel: antes solo quedaban en el registro de Railway.
+
+export async function registrarFalla(jid, detalle) {
+  await pool.query('INSERT INTO asistente.fallas (jid, detalle) VALUES ($1, $2)', [jid || '', String(detalle || '').slice(0, 500)]);
+}
+
+// Fallas de las últimas 24 horas que ocurrieron después de la última respuesta del asistente.
+// Si el asistente volvió a responder, el problema se dio por resuelto y no se muestran.
+export async function fallasPendientes() {
+  const { rows } = await pool.query(`
+    WITH ultima AS (SELECT max(creado) AS t FROM asistente.mensajes WHERE rol = 'bot')
+    SELECT count(*)::int AS total,
+           max(f.creado) AS ultima,
+           (array_agg(f.detalle ORDER BY f.id DESC))[1] AS detalle
+    FROM asistente.fallas f, ultima
+    WHERE f.creado > now() - interval '24 hours' AND (ultima.t IS NULL OR f.creado > ultima.t)`);
+  return rows[0]?.total ? rows[0] : null;
+}
+
+// ---------- Aviso de la plantilla ----------
+
+export async function promoReciente(jid, dias = 30) {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM asistente.contactos WHERE jid = $1 AND promo_enviada > now() - make_interval(days => $2)`,
+    [jid, dias],
+  );
+  return rows.length > 0;
+}
+
+export async function marcarPromo(jid) {
+  await pool.query(
+    `INSERT INTO asistente.contactos (jid, promo_enviada) VALUES ($1, now())
+     ON CONFLICT (jid) DO UPDATE SET promo_enviada = now()`,
+    [jid],
+  );
 }

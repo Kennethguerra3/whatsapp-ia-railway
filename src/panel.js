@@ -199,6 +199,20 @@ fieldset.segmento{border:0;margin:0;padding:0;display:grid;gap:10px;min-width:0}
 .opciones label:hover span{background:var(--s3);color:var(--tinta)}
 .opciones input:checked+span{background:var(--marca);border-color:var(--marca);color:var(--sobre-marca)}
 .opciones input:focus-visible+span{outline:2px solid var(--marca);outline-offset:2px}
+.falla-ia{background:var(--rojo-f);border:1px solid rgba(239,68,88,.35);border-radius:12px;padding:14px 16px;display:grid;gap:8px}
+.falla-ia p{margin:0;color:#ffc2c9;line-height:1.5}
+.falla-ia strong{color:#ffdce0}
+.falla-ia .acciones{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.falla-ia a{color:var(--tinta);font-weight:700}
+.falla-ia summary{cursor:pointer;color:var(--suave);font-size:.88rem}
+.falla-ia code{display:block;margin-top:6px;white-space:pre-wrap;word-break:break-word;font-size:.8rem;color:var(--suave)}
+.horario-bot{display:grid;gap:12px}
+.horario-bot .horas{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.horario-bot .horas .campo{margin:0}
+.horario-bot input[type=time]{width:auto;min-width:8.5rem;color-scheme:dark}
+.horario-bot .ayuda{color:var(--suave);font-size:.88rem;margin:0}
+.horario-bot legend{font-weight:600;padding:0;margin-bottom:2px}
+.opciones input:focus-visible+span{outline:2px solid var(--marca);outline-offset:2px}
 .tarjeta form.campos{gap:12px}
 .unir-form{display:flex;gap:8px;flex-wrap:wrap}.unir-form select{flex:1 1 240px;min-width:0}
 .vacio{background:var(--s1);border:1px dashed var(--linea2);border-radius:12px;padding:18px 20px;color:var(--suave);margin:0}
@@ -237,7 +251,7 @@ form.campos{display:grid;gap:16px}
 .campo .ayuda{display:block;color:var(--suave);font-size:.88rem;margin:-2px 0 6px}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:640px){.dos{grid-template-columns:1fr}}
-input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;color:var(--tinta);padding:10px 12px;border:1px solid var(--linea2);border-radius:8px;background:var(--s1)}
+input[type=text],input[type=password],input[type=number],input[type=time],select,textarea{width:100%;font:inherit;color:var(--tinta);padding:10px 12px;border:1px solid var(--linea2);border-radius:8px;background:var(--s1)}
 input::placeholder,textarea::placeholder{color:var(--tenue)}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--marca);box-shadow:0 0 0 3px rgba(37,211,102,.22)}
 textarea{min-height:96px;resize:vertical}
@@ -412,6 +426,29 @@ function quienAtiende(c, ahora) {
 // El último mensaje que cuenta es del contacto: nadie le contestó todavía.
 function esperaRespuesta(c) {
   return c.ultimo_rol === 'cliente';
+}
+
+// Lo que significa el error en palabras simples.
+export function explicarFalla(detalle = '') {
+  const d = String(detalle);
+  if (/Falta configurar la IA/i.test(d)) return 'falta configurar la IA en Ajustes.';
+  if (/^Evolution /.test(d)) return 'WhatsApp no aceptó el envío. Revisa que siga conectado.';
+  if (/tu cuenta de Google/i.test(d)) return 'tu sesión de Google no respondió. Revisa Ajustes.';
+  const s = Number(/respondió (\d{3})/.exec(d)?.[1] || 0);
+  if (s === 401 || s === 403) return 'la IA rechazó la clave. Pega una clave nueva en Ajustes.';
+  if (s === 402) return 'se acabó el saldo de tu cuenta en el proveedor de la IA.';
+  if (s === 429) return 'el proveedor de la IA está saturado o llegaste a tu límite de uso.';
+  if (s >= 500) return 'el proveedor de la IA tuvo una falla en sus servidores.';
+  if (/timeout|aborted/i.test(d)) return 'la IA tardó demasiado en contestar.';
+  return 'hubo un error inesperado.';
+}
+
+function avisoFallas(f, estilo = '') {
+  if (!f?.total) return '';
+  const veces = f.total === 1 ? 'una vez' : `${f.total} veces`;
+  return `<div class="falla-ia" role="alert"${estilo ? ` style="${estilo}"` : ''}>
+<p><strong>El asistente no pudo responder ${veces}</strong> desde su última respuesta (la última, ${esc(horaCorta(f.ultima, new Date()))}): ${esc(explicarFalla(f.detalle))} Esos chats quedan como Sin responder: cuando lo arregles, usa Responder ahora en cada uno.</p>
+<div class="acciones"><a href="/?ver=ajustes#ia">Revisar Ajustes</a><details><summary>Ver el error</summary><code>${esc(f.detalle)}</code></details></div></div>`;
 }
 
 const RESULTADO_RESPONDER = {
@@ -694,6 +731,9 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 <div class="campo"><label for="instrucciones">Instrucciones</label><span class="ayuda">El tono, qué puede hacer y cuándo pasarte el chat.</span>
 <textarea id="instrucciones" name="instrucciones" maxlength="4000">${esc(a.instrucciones)}</textarea></div>
 <div class="campo"><label for="mensaje_derivar">Mensaje cuando el chat pasa a una persona</label><textarea id="mensaje_derivar" name="mensaje_derivar" maxlength="500">${esc(a.mensaje_derivar)}</textarea></div>
+${campoHorario(a)}
+<label class="interruptor"><input type="checkbox" name="avisar_derivados" value="si"${a.avisar_derivados === 'si' ? ' checked' : ''}><span><strong>Avisarme por WhatsApp cuando me pase un chat</strong><span>Te escribe a tu propio chat (Mensaje para ti) con el nombre del contacto, el motivo y el enlace al panel.</span></span></label>
+<label class="interruptor"><input type="checkbox" name="promo_plantilla" value="si"${a.promo_plantilla === 'si' ? ' checked' : ''}><span><strong>Contar dónde crear un asistente así</strong><span>Si un contacto habla de que le responde un bot, después de contestarle le pasa el enlace para crear el suyo. Como mucho una vez al mes por contacto.</span></span></label>
 </section>
 
 <section class="panel" id="yo" aria-labelledby="t-yo"><header><h2 id="t-yo">Responder como tú</h2>
@@ -709,7 +749,23 @@ ${barraProponer(d, 'el nombre, las instrucciones y el mensaje')}
 </form></div>`;
 }
 
-const SCRIPT_AJUSTES = `const sel=document.getElementById('proveedor'),ayuda=document.getElementById('ayuda-clave');
+const DIAS_SEMANA = [['1', 'Lun'], ['2', 'Mar'], ['3', 'Mié'], ['4', 'Jue'], ['5', 'Vie'], ['6', 'Sáb'], ['0', 'Dom']];
+
+function campoHorario(a) {
+  const horas = a.horario_bot === 'horas';
+  const elegidos = String(a.bot_dias ?? '').split(',');
+  const dias = DIAS_SEMANA.map(([v, n]) => `<label><input type="checkbox" name="bot_dias" value="${v}"${elegidos.includes(v) ? ' checked' : ''}><span>${n}</span></label>`).join('');
+  return `<fieldset class="segmento horario-bot"><legend>Cuándo responde</legend>
+<div class="opciones"><label><input type="radio" name="horario_bot" value="siempre"${horas ? '' : ' checked'}><span>Siempre</span></label><label><input type="radio" name="horario_bot" value="horas"${horas ? ' checked' : ''}><span>Solo en un horario</span></label></div>
+<div id="horas-bot"${horas ? '' : ' hidden'} class="horario-bot">
+<div class="horas"><div class="campo"><label for="bot_desde">Desde</label><input type="time" id="bot_desde" name="bot_desde" value="${esc(a.bot_desde)}"></div><div class="campo"><label for="bot_hasta">Hasta</label><input type="time" id="bot_hasta" name="bot_hasta" value="${esc(a.bot_hasta)}"></div></div>
+<div class="opciones" role="group" aria-label="Días en que responde">${dias}</div>
+<span class="ayuda">Fuera de ese horario no contesta y los chats quedan como Sin responder. Si pones de 22:00 a 07:00, responde de noche. Responder ahora funciona a cualquier hora.</span></div>
+</fieldset>`;
+}
+
+const SCRIPT_AJUSTES = `document.querySelectorAll('input[name=horario_bot]').forEach((r)=>r.addEventListener('change',()=>{document.getElementById('horas-bot').hidden=r.value!=='horas';}));
+const sel=document.getElementById('proveedor'),ayuda=document.getElementById('ayuda-clave');
 sel.addEventListener('change',()=>{const o=sel.selectedOptions[0];document.getElementById('ia_url').value=o.dataset.url||'';document.getElementById('ia_modelo').value=o.dataset.modelo||'';ayuda.textContent=o.dataset.ayuda||'';const agy=sel.value==='agy';document.getElementById('campo-clave').hidden=agy;document.getElementById('audios').hidden=agy;if(sel.value==='otro')document.getElementById('avanzado').open=true;});
 document.querySelectorAll('input[name=medios]').forEach((r)=>r.addEventListener('change',()=>{document.getElementById('medios-agy').hidden=r.value!=='agy';document.getElementById('medios-gemini').hidden=r.value!=='gemini';}));`;
 
@@ -832,7 +888,11 @@ export function paginaPanel(d) {
 <a class="ir" href="${WABAOMNI}" target="_blank" rel="noopener">Probar WabaOmni gratis</a></div>`;
 
   const contenido = vista === 'conocimiento' ? vistaConocimiento(d, ctx) : vista === 'ajustes' ? vistaAjustes(d, ctx) : vistaInicio(d, ctx);
-  const guardadoInicio = vista === 'inicio' && d.guardado ? '<p class="aviso" role="status" style="margin:16px clamp(18px,4vw,48px) 0">Cambios guardados.</p>' : '';
+  const guardadoInicio =
+    vista === 'inicio'
+      ? avisoFallas(d.fallas, 'margin:16px clamp(18px,4vw,48px) 0') +
+        (d.guardado ? '<p class="aviso" role="status" style="margin:16px clamp(18px,4vw,48px) 0">Cambios guardados.</p>' : '')
+      : avisoFallas(d.fallas, 'margin:0 0 24px');
 
   const scripts = [
     vista === 'ajustes' ? SCRIPT_AJUSTES + '\n' + SCRIPT_PROPONER : '',

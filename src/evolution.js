@@ -62,6 +62,18 @@ export async function prepararInstancia(urlWebhook, tokenWebhook) {
   console.log(`Webhook de Evolution apuntando a ${urlWebhook}`);
 }
 
+// Número del WhatsApp conectado (el del dueño), solo dígitos, o '' si no se sabe.
+export async function numeroPropio() {
+  const lista = await llamar('GET', '/instance/fetchInstances');
+  const inst = (Array.isArray(lista) ? lista : []).find((i) => (i.name || i.instance?.instanceName) === INSTANCIA);
+  return soloDigitos(inst?.ownerJid || inst?.instance?.owner || inst?.owner || '');
+}
+
+// "51999888777@s.whatsapp.net", "51999888777:12@s.whatsapp.net" o "51999888777" → "51999888777".
+export function soloDigitos(jid) {
+  return String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+}
+
 export async function estadoConexion() {
   const r = await llamar('GET', `/instance/connectionState/${INSTANCIA}`);
   return r?.instance?.state || 'desconocido';
@@ -99,8 +111,12 @@ export async function marcarLeido(key) {
 // Descarga el audio, la imagen o el sticker de un mensaje. Devuelve { base64, mimetype } o null.
 export async function descargarMedio(datos) {
   const r = await llamar('POST', `/chat/getBase64FromMediaMessage/${INSTANCIA}`, { message: { key: datos.key, message: datos.message }, convertToMp4: false }, 60000);
-  const base64 = typeof r === 'string' ? r : r?.base64;
-  if (!base64) return null;
+  // Si el webhook ya trae el archivo (opción base64 de Evolution), se usa ese.
+  const base64 = (typeof r === 'string' ? r : r?.base64) || datos.message?.base64;
+  if (!base64) {
+    console.log(`Evolution no devolvió el archivo del mensaje: ${typeof r === 'object' && r ? Object.keys(r).join(', ') || 'respuesta vacía' : typeof r}`);
+    return null;
+  }
   const tipo = datos.message || {};
   const mimetype =
     r?.mimetype ||

@@ -102,19 +102,40 @@ export function iaConfigurada(ajustes) {
   return usaAgy(ajustes) || Boolean(ajustes.ia_clave);
 }
 
+export function esFallaPasajera(status) {
+  return status === 429 || status === 408 || status >= 500;
+}
+const esperarReintento = () => new Promise((r) => setTimeout(r, Number(process.env.IA_ESPERA_REINTENTO_MS ?? 4000)));
+
 async function llamar(ajustes, cuerpo, tiempo = 60000) {
   if (usaAgy(ajustes)) return consultar(ajustes, cuerpo, Math.max(tiempo, 150000));
   const url = (ajustes.ia_url || '').replace(/\/+$/, '');
   if (!url || !ajustes.ia_modelo || !ajustes.ia_clave) {
     throw new Error('Falta configurar la IA (proveedor, modelo o clave) en Ajustes.');
   }
-  const pedir = (c) =>
+  const pedirUnaVez = (c) =>
     fetch(`${url}/chat/completions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ajustes.ia_clave}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: ajustes.ia_modelo, ...c }),
       signal: AbortSignal.timeout(tiempo),
     });
+  // Una falla pasajera (proveedor saturado, error del servidor o la red cortada) se
+  // reintenta una vez. Una clave inválida (401/403) o un pedido mal armado no.
+  const pedir = async (c) => {
+    let r;
+    try {
+      r = await pedirUnaVez(c);
+    } catch (e) {
+      if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw e;
+      await esperarReintento();
+      return pedirUnaVez(c);
+    }
+    if (!esFallaPasajera(r.status)) return r;
+    await r.text().catch(() => '');
+    await esperarReintento();
+    return pedirUnaVez(c);
+  };
   let actual = cuerpo;
   let res = await pedir(actual);
   let texto = await res.text();
@@ -128,7 +149,8 @@ async function llamar(ajustes, cuerpo, tiempo = 60000) {
   // Los Claude más nuevos rechazan una temperatura menor que 1: se repite sin ella.
   if (res.status === 400 && 'temperature' in actual && /temperature/i.test(texto)) {
     const { temperature, ...sin } = actual;
-    res = await pedir(sin);
+    actual = sin;
+    res = await pedir(actual);
     texto = await res.text();
   }
   if (!res.ok) throw new Error(`La IA respondió ${res.status}: ${texto.slice(0, 300)}`);

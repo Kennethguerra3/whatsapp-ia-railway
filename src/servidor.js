@@ -3,7 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { procesarEvento, buscarLids, responderChat } from './bot.js';
+import { procesarEvento, buscarLids, responderChat, retomarPendientes } from './bot.js';
 import { PROVEEDORES, responder, listarModelos, completar, usaAgy, modoMedios } from './ia.js';
 
 const MEDIOS = ['agy', 'gemini'];
@@ -225,8 +225,9 @@ async function datosPanel(extra = {}) {
   const { estado, qr } = await estadoYQR();
   const chats = await db.listarChats(100);
   const documentos = await db.listarDocumentos();
+  const fallas = await db.fallasPendientes().catch(() => null);
   const cuentaGoogle = usaAgy(ajustes) || modoMedios(ajustes) === 'agy' ? await agy.estadoSesion().catch((e) => ({ instalado: true, conectado: false, texto: e.message })) : null;
-  return { ajustes, estado, qr, chats, documentos, proveedores: PROVEEDORES, instanciaLista, agy: cuentaGoogle, ...extra };
+  return { ajustes, estado, qr, chats, documentos, fallas, proveedores: PROVEEDORES, instanciaLista, agy: cuentaGoogle, ...extra };
 }
 
 async function manejar(req, res) {
@@ -376,6 +377,13 @@ async function manejar(req, res) {
     if (form.has('bot_activo_campo')) {
       cambios.bot_activo = form.get('bot_activo') === 'si' ? 'si' : 'no';
       cambios.como_dueno = form.get('como_dueno') === 'si' ? 'si' : 'no';
+      cambios.avisar_derivados = form.get('avisar_derivados') === 'si' ? 'si' : 'no';
+      cambios.promo_plantilla = form.get('promo_plantilla') === 'si' ? 'si' : 'no';
+      cambios.horario_bot = form.get('horario_bot') === 'horas' ? 'horas' : 'siempre';
+      const hora = (v, defecto) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : defecto);
+      cambios.bot_desde = hora(form.get('bot_desde'), '08:00');
+      cambios.bot_hasta = hora(form.get('bot_hasta'), '22:00');
+      cambios.bot_dias = form.getAll('bot_dias').filter((x) => /^[0-6]$/.test(x)).join(',');
     }
     const clave = (form.get('ia_clave') || '').trim();
     if (clave) cambios.ia_clave = clave;
@@ -566,6 +574,8 @@ async function iniciar() {
   setInterval(() => db.limpiarViejos().catch(() => {}), 6 * 3600 * 1000);
   // Une los chats duplicados (@lid y número) que ya estén en la base.
   setTimeout(buscarLids, 20000);
+  // Responde lo que quedó pendiente antes del reinicio, cuando Evolution ya está lista.
+  setTimeout(() => retomarPendientes().catch((e) => console.error('No se pudieron retomar los chats pendientes:', e.message)), 15000);
   setInterval(buscarLids, 30 * 60 * 1000);
 }
 

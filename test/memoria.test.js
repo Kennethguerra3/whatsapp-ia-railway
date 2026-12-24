@@ -94,16 +94,16 @@ test('partirMensaje y tiempoEscribiendo: mensajes cortos y escribiendo creíble'
   assert.deepEqual(partirMensaje('a\n\nb\n\nc\n\nd'), ['a', 'b', 'c\n\nd']);
   assert.deepEqual(partirMensaje('una sola línea\ncon salto'), ['una sola línea\ncon salto']);
   const medio = () => 0.5;
-  assert.equal(tiempoEscribiendo('ok', medio), 2500);
-  assert.equal(tiempoEscribiendo('x'.repeat(1000), medio), 20000);
-  assert.equal(tiempoEscribiendo('x'.repeat(100), medio), 12000);
-  assert.equal(tiempoEscribiendo('x'.repeat(100), () => 0), 10200);
+  assert.equal(tiempoEscribiendo('ok', medio), 1500);
+  assert.equal(tiempoEscribiendo('x'.repeat(1000), medio), 8000);
+  assert.equal(tiempoEscribiendo('x'.repeat(100), medio), 6000);
+  assert.equal(tiempoEscribiendo('x'.repeat(100), () => 0), 5100);
 });
 
 test('tiempoLectura: unos segundos antes de empezar a escribir', async () => {
   const { tiempoLectura } = await import('../src/bot.js');
-  assert.equal(tiempoLectura('hola', () => 0), 2600);
-  assert.equal(tiempoLectura('x'.repeat(5000), () => 1), 15000);
+  assert.equal(tiempoLectura('hola', () => 0), 1560);
+  assert.equal(tiempoLectura('x'.repeat(5000), () => 1), 6000);
 });
 
 test('medioATexto: nota de voz, imagen, sticker y proveedor que no escucha', async () => {

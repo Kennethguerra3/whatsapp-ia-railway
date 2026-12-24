@@ -30,6 +30,100 @@ const enviando = new Map();
 const ultimaClave = new Map();
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Plantilla de Railway que se recomienda cuando un contacto descubre que habla con un bot.
+export const ENLACE_PLANTILLA = process.env.ENLACE_PLANTILLA || 'https://railway.com/deploy/asistente-de-whatsapp-con-ia';
+export const TEXTO_PROMO = `Por cierto, si quieres un asistente así para tu WhatsApp, puedes crear el tuyo aquí: ${ENLACE_PLANTILLA}`;
+const DIAS_ENTRE_PROMOS = 30;
+
+// Dirección del panel para el enlace del aviso. Railway la da en RAILWAY_PUBLIC_DOMAIN.
+function urlPanel() {
+  if (process.env.PANEL_URL) return process.env.PANEL_URL.replace(/\/+$/, '');
+  return process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '';
+}
+
+// Número del WhatsApp conectado (el tuyo). Se pregunta a Evolution y se guarda una hora.
+let numeroDueno = '';
+let numeroConsultado = 0;
+async function miNumero() {
+  if (numeroDueno && Date.now() - numeroConsultado < 3600000) return numeroDueno;
+  if (!numeroDueno && Date.now() - numeroConsultado < 60000) return '';
+  numeroConsultado = Date.now();
+  numeroDueno = (await evo.numeroPropio().catch(() => '')) || numeroDueno;
+  return numeroDueno;
+}
+
+// ¿El asistente contesta a esta hora? Con horario_bot = 'horas', solo de bot_desde a
+// bot_hasta los días de bot_dias (0 = domingo). Si cruza la medianoche (22:00 a 07:00),
+// lo de después de las 00:00 cuenta como parte del día anterior.
+export function dentroDeHorario(ajustes, ahora = new Date()) {
+  if (ajustes.horario_bot !== 'horas') return true;
+  const zona = process.env.TZ || 'America/Lima';
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: zona, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(ahora)
+      .map((x) => [x.type, x.value]),
+  );
+  const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
+  const ahoraMin = Number(p.hour) * 60 + Number(p.minute);
+  const dias = String(ajustes.bot_dias ?? '').split(',').filter((x) => x.trim() !== '').map(Number);
+  const desde = aMinutos(ajustes.bot_desde);
+  const hasta = aMinutos(ajustes.bot_hasta);
+  if (desde === null || hasta === null || desde === hasta) return dias.includes(dia);
+  if (desde < hasta) return dias.includes(dia) && ahoraMin >= desde && ahoraMin < hasta;
+  if (ahoraMin >= desde) return dias.includes(dia);
+  if (ahoraMin < hasta) return dias.includes((dia + 6) % 7);
+  return false;
+}
+
+export function aMinutos(hora) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hora || '').trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+// ¿El contacto habla de que esto es un bot o una IA? Las descripciones de imágenes
+// y stickers ("(envió una imagen: …)") no cuentan: las escribe la IA, no el contacto.
+const PALABRAS_BOT = /(^|[^\p{L}\p{N}])(bots?|robots?|ia|chat ?gpt|gpt|inteligencia artificial)(?=$|[^\p{L}\p{N}])/iu;
+export function mencionaBot(texto) {
+  const t = String(texto || '');
+  if (t.startsWith('(envió')) return false;
+  return PALABRAS_BOT.test(t);
+}
+
+// Mensajes del contacto que todavía no tienen respuesta (los que se van a contestar).
+export function mensajesSinResponder(hist = []) {
+  const lote = [];
+  for (let i = hist.length - 1; i >= 0; i--) {
+    const m = hist[i];
+    if (m.rol === 'automático') continue;
+    if (m.rol !== 'cliente') break;
+    lote.unshift(m);
+  }
+  return lote;
+}
+
+// Te escribe a tu propio WhatsApp ("Mensaje para ti") que el asistente te pasó un chat.
+export function textoAvisoDerivado(jid, nombre, motivo, panel = urlPanel()) {
+  const numero = jid.endsWith('@lid') ? '' : ` (+${jid.split('@')[0]})`;
+  const enlace = panel ? `\n\nLo ves en el panel: ${panel}/?chat=${encodeURIComponent(jid)}` : '';
+  return `El asistente te pasó el chat de ${nombre || 'un contacto'}${numero}.${motivo ? ` Motivo: ${motivo}` : ''}${enlace}`;
+}
+
+async function avisarDerivado(jid, nombre, motivo) {
+  const yo = await miNumero();
+  if (!yo) {
+    console.error('No se pudo avisarte del chat derivado: Evolution no dio tu número.');
+    return;
+  }
+  const id = await evo.enviarTexto(yo, textoAvisoDerivado(jid, nombre, motivo), 0);
+  await db.marcarEnviado(id);
+}
+
+function describirError(e) {
+  const detalle = e?.datos?.response ? ` ${JSON.stringify(e.datos.response).slice(0, 200)}` : '';
+  return `${e?.message || e}${detalle}`;
+}
+
 export function textoDelMensaje(m = {}) {
   return (
     m.conversation ||
@@ -171,14 +265,14 @@ export function partirMensaje(texto, max = 3) {
 // "Escribiendo…" proporcional al largo, como alguien que escribe en el celular,
 // con algo de variación para que no se note un patrón.
 export function tiempoEscribiendo(texto, azar = Math.random) {
-  const porCaracter = Number(process.env.BOT_MS_POR_CARACTER || 120);
-  const base = Math.min(20000, Math.max(2500, String(texto || '').length * porCaracter));
+  const porCaracter = Number(process.env.BOT_MS_POR_CARACTER || 60);
+  const base = Math.min(8000, Math.max(1500, String(texto || '').length * porCaracter));
   return Math.round(base * (0.85 + 0.3 * azar()));
 }
 
 // Lo que tarda una persona en ver el mensaje y leerlo antes de empezar a escribir.
 export function tiempoLectura(texto, azar = Math.random) {
-  return Math.round(Math.min(15000, 2500 + 3500 * azar() + 25 * String(texto || '').length));
+  return Math.round(Math.min(6000, 1500 + 2000 * azar() + 15 * String(texto || '').length));
 }
 
 // Notas de voz, imágenes, stickers y documentos que Gemini pasa a texto.
@@ -199,24 +293,40 @@ function nombreDocumento(m = {}) {
 // Devuelve el mensaje como texto ("(nota de voz: …)", "(envió una imagen: …)") o null.
 export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio, leerDocumento }, descargar = evo.descargarMedio) {
   const clase = MEDIOS_ENTENDIBLES[datos.messageType];
-  if (!clase || !iaConfigurada(ajustes)) return null;
+  if (!clase) return null;
+  if (!iaConfigurada(ajustes)) {
+    console.log(`No se leyó ${NOMBRE_CLASE[clase]}: falta configurar la IA.`);
+    return null;
+  }
   try {
     const medio = await descargar(datos);
-    if (!medio) return null;
+    if (!medio) {
+      console.log(`No se leyó ${NOMBRE_CLASE[clase]}: Evolution no entregó el archivo.`);
+      return null;
+    }
     if (clase === 'audio') {
       const t = await ia.transcribirAudio(ajustes, medio);
-      if (t === null) return null; // la IA configurada no escucha audios
+      if (t === null) {
+        console.log('No se leyó una nota de voz: la IA configurada para leer no escucha audios.');
+        return null;
+      }
       return t && t !== '(inaudible)' ? `(nota de voz: ${t.slice(0, 3000)})` : '(envió una nota de voz que no se entiende)';
     }
     if (clase === 'documento') {
       const nombre = nombreDocumento(datos.message);
       const t = await ia.leerDocumento(ajustes, { ...medio, nombre });
-      if (!t) return null;
+      if (!t) {
+        console.log(`No se leyó un documento (${medio.mimetype || 'sin tipo'}): no es un tipo que Gemini lea o volvió vacío.`);
+        return null;
+      }
       const leyenda = textoDelMensaje(datos.message);
       return `(envió un documento${nombre ? ` "${nombre}"` : ''}: ${t.slice(0, 4000)})${leyenda ? ` ${leyenda}` : ''}`;
     }
     const d = await ia.describirImagen(ajustes, medio);
-    if (!d) return null;
+    if (!d) {
+      console.log('No se leyó una imagen: Gemini devolvió una descripción vacía.');
+      return null;
+    }
     const leyenda = textoDelMensaje(datos.message);
     const que = datos.messageType === 'stickerMessage' ? 'un sticker' : 'una imagen';
     return `(envió ${que}: ${d.slice(0, 1000)})${leyenda ? ` ${leyenda}` : ''}`;
@@ -274,19 +384,25 @@ export async function procesarEvento(evento) {
   const key = datos.key || {};
   if (esChatIgnorable(jidDelChat(key))) return { ignorado: 'chat' };
   const jid = await jidCanonico(key);
+  const yo = await miNumero();
+  if (yo && jid === `${yo}@s.whatsapp.net`) return { ignorado: 'chat-propio' };
   anotarMensaje(key.id, jid);
   const ts = Number(datos.messageTimestamp) || 0;
   const atrasado = ts > 0 && Date.now() / 1000 - ts > ATRASO_MAXIMO_S;
   if (key.fromMe && atrasado) return { ignorado: 'antiguo' };
 
   let texto = textoDelMensaje(datos.message);
+  if (!key.fromMe && MEDIOS_ENTENDIBLES[datos.messageType]) console.log(`Llegó ${NOMBRE_CLASE[MEDIOS_ENTENDIBLES[datos.messageType]]} del chat ${jid.split('@')[0].slice(-4)}${atrasado ? ' con retraso: no se lee' : ''}.`);
   if (!key.fromMe && !atrasado && MEDIOS_ENTENDIBLES[datos.messageType]) {
     const delMedio = await medioATexto(datos, await db.leerAjustes());
     if (delMedio) texto = delMedio;
   }
   if (!texto) {
     const desc = DESCRIPCION_TIPO[datos.messageType];
-    if (!desc) return { ignorado: 'tipo' };
+    if (!desc) {
+      if (!key.fromMe) console.log(`Mensaje sin texto descartado: tipo ${datos.messageType || 'desconocido'}, partes ${Object.keys(datos.message || {}).join(', ') || 'ninguna'}.`);
+      return { ignorado: 'tipo' };
+    }
     texto = `(envió ${desc} sin texto)`;
   }
 
@@ -344,6 +460,16 @@ function programarRespuesta(jid) {
   );
 }
 
+// Al reiniciar (por ejemplo, en un despliegue) se pierden las respuestas que estaban
+// en espera. Se retoman los chats que quedaron sin responder en las últimas 2 horas,
+// uno cada pocos segundos para no mandar todo junto.
+export async function retomarPendientes(minutos = 120, separacion = 3000, buscar = db.chatsSinResponder) {
+  const jids = await buscar(minutos);
+  if (jids.length) console.log(`Retomando ${jids.length} chats que quedaron sin responder antes del reinicio.`);
+  jids.forEach((jid, i) => setTimeout(() => programarRespuesta(jid), i * separacion));
+  return jids;
+}
+
 // inmediato: el dueño pidió responder desde el panel; se salta la espera de "lectura".
 export async function responderChat(jid, { inmediato = false } = {}) {
   if (ocupados.has(jid)) {
@@ -354,6 +480,8 @@ export async function responderChat(jid, { inmediato = false } = {}) {
   try {
     const ajustes = await db.leerAjustes();
     if (ajustes.bot_activo !== 'si') return { estado: 'bot-apagado' };
+    // Responder ahora desde el panel lo pediste tú: vale también fuera del horario.
+    if (!inmediato && !dentroDeHorario(ajustes)) return { estado: 'fuera-de-horario' };
     const chat = await db.leerChat(jid);
     if (!chat || chat.estado !== 'bot') return { estado: 'chat-con-humano' };
     if (chat.pausado_hasta && new Date(chat.pausado_hasta) > new Date()) return { estado: 'pausado' };
@@ -399,6 +527,12 @@ export async function responderChat(jid, { inmediato = false } = {}) {
     }
     if (!texto) return { estado: 'sin-texto' };
     const partes = partirMensaje(texto);
+    const promo =
+      !r.derivar &&
+      ajustes.promo_plantilla === 'si' &&
+      mensajesSinResponder(hist).some((m) => mencionaBot(m.texto)) &&
+      !(await db.promoReciente(jid, DIAS_ENTRE_PROMOS).catch(() => true));
+    if (promo) partes.push(TEXTO_PROMO);
     if (!enviando.has(jid)) enviando.set(jid, new Set());
     const enCurso = enviando.get(jid);
     for (const [i, parte] of partes.entries()) {
@@ -413,8 +547,19 @@ export async function responderChat(jid, { inmediato = false } = {}) {
       await db.guardarMensaje(jid, 'bot', parte);
     }
     console.log(`Respondido ${jid.split('@')[0].slice(-4)} en ${Date.now() - inicio} ms (IA ${msIA} ms)`);
+    if (promo) {
+      await db.marcarPromo(jid).catch((e) => console.error('No se pudo anotar el aviso de la plantilla:', e.message));
+      console.log(`Chat ${jid.split('@')[0].slice(-4)}: se le contó dónde crear un asistente (habló de que es un bot).`);
+    }
+    if (r.derivar && ajustes.avisar_derivados === 'si') {
+      avisarDerivado(jid, chat.nombre, r.motivo).catch((e) => console.error('No se pudo avisarte del chat derivado:', describirError(e)));
+    }
     recordar(jid);
     return { estado: r.derivar ? 'derivado' : 'respondido', texto };
+  } catch (e) {
+    // Queda anotado para el aviso del panel; quien llamó lo sigue recibiendo.
+    await db.registrarFalla(jid, describirError(e)).catch(() => {});
+    throw e;
   } finally {
     ocupados.delete(jid);
   }
