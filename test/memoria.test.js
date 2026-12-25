@@ -119,7 +119,8 @@ test('medioATexto: nota de voz, imagen, sticker y proveedor que no escucha', asy
   assert.match(await medioATexto({ messageType: 'stickerMessage', message: {} }, ajustes, ia, descargar), /^\(envió un sticker: /);
   assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, ajustes, { ...ia, transcribirAudio: async () => null }, descargar), null);
   assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, ajustes, { ...ia, transcribirAudio: async () => '(inaudible)' }, descargar), '(envió una nota de voz que no se entiende)');
-  assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, {}, ia, descargar), null);
+  // Sin clave igual se lee: lo hace Gemini (suscripción de Google o clave de Gemini).
+  assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, {}, ia, descargar), '(nota de voz: hola, ¿tienen delivery?)');
   assert.equal(await medioATexto({ messageType: 'videoMessage', message: {} }, ajustes, ia, descargar), null);
   const falla = async () => { throw new Error('sin red'); };
   assert.equal(await medioATexto({ messageType: 'imageMessage', message: {} }, ajustes, ia, falla), null);

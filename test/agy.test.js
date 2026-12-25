@@ -7,7 +7,8 @@ test('Agy: proveedor sin clave', () => {
   assert.equal(PROVEEDORES.agy.url, 'agy');
   assert.equal(usaAgy({ ia_url: 'agy' }), true);
   assert.equal(iaConfigurada({ ia_url: 'agy', ia_clave: '' }), true);
-  assert.equal(iaConfigurada({ ia_url: 'https://api.openai.com/v1', ia_clave: '' }), false);
+  // Sin clave igual hay con qué responder: Gemini (clave aparte o suscripción de Google).
+  assert.equal(iaConfigurada({ ia_url: 'https://api.openai.com/v1', ia_clave: '' }), true);
   assert.equal(esfuerzoRapido({ ia_url: 'agy', ia_modelo: 'gemini-4-carbon-high' }), null);
   assert.deepEqual(modoAudio({ ia_url: 'agy' }), { tipo: 'chat' });
   // Con clave de Gemini aparte, los audios van a la API y no a agy.
@@ -51,4 +52,22 @@ test('mensajesATexto: un documento va a un archivo con nombre puesto por el serv
   assert.equal(archivos.length, 1);
   assert.equal(archivos[0].nombre, 'documento1.pdf');
   assert.match(texto, /\[Documento adjunto: archivo documento1\.pdf de esta carpeta\]/);
+});
+
+test('Sin clave de Claude responde Gemini; con clave responde Claude', async () => {
+  const { ajustesRespuesta, sinClavePrincipal } = await import('../src/ia.js');
+  const claude = { proveedor: 'anthropic', ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-haiku-4-5', como_dueno: 'si' };
+  // Con clave, nada cambia.
+  const conClave = { ...claude, ia_clave: 'sk-ant-x' };
+  assert.equal(ajustesRespuesta(conClave), conClave);
+  // Sin ninguna clave, responde la suscripción de Google (agy) y se conservan los demás ajustes.
+  const sinNada = ajustesRespuesta({ ...claude, ia_clave: '' });
+  assert.equal(sinNada.ia_url, 'agy');
+  assert.equal(sinNada.ia_modelo, PROVEEDORES.agy.modelo);
+  assert.equal(sinNada.como_dueno, 'si');
+  // Sin clave de Claude pero con clave de Gemini, responde Gemini por la API.
+  const conGemini = ajustesRespuesta({ ...claude, ia_clave: '', audio_clave: 'AIza-x' });
+  assert.match(conGemini.ia_url, /generativelanguage/);
+  assert.equal(conGemini.ia_clave, 'AIza-x');
+  assert.equal(sinClavePrincipal({ ia_url: 'agy' }), false);
 });

@@ -154,8 +154,19 @@ export function esfuerzoRapido(ajustes) {
 export function usaAgy(ajustes) {
   return String(ajustes.ia_url || '').trim() === 'agy';
 }
+// Sin clave de la IA principal (Claude u otra) responde Gemini: con la clave de Gemini
+// de la sección de notas de voz si la hay, o con la suscripción de Google (agy).
+// Con clave, responde siempre la principal y Gemini solo lee los medios.
+export function sinClavePrincipal(ajustes) {
+  return !usaAgy(ajustes) && !String(ajustes.ia_clave || '').trim();
+}
+export function ajustesRespuesta(ajustes) {
+  return sinClavePrincipal(ajustes) ? ajustesMedios(ajustes) : ajustes;
+}
+// Siempre hay con qué intentar: la clave, la clave de Gemini o la sesión de Google.
+// Si la sesión de Google no está abierta, la llamada falla con un mensaje claro.
 export function iaConfigurada(ajustes) {
-  return usaAgy(ajustes) || Boolean(ajustes.ia_clave);
+  return Boolean(ajustes);
 }
 
 export function esFallaPasajera(status) {
@@ -163,7 +174,8 @@ export function esFallaPasajera(status) {
 }
 const esperarReintento = () => new Promise((r) => setTimeout(r, Number(process.env.IA_ESPERA_REINTENTO_MS ?? 4000)));
 
-async function llamar(ajustes, cuerpo, tiempo = 60000) {
+async function llamar(ajustesGuardados, cuerpo, tiempo = 60000) {
+  const ajustes = ajustesRespuesta(ajustesGuardados);
   if (usaAgy(ajustes)) return consultar(ajustes, cuerpo, Math.max(tiempo, 150000));
   const url = (ajustes.ia_url || '').replace(/\/+$/, '');
   if (!url || !ajustes.ia_modelo || !ajustes.ia_clave) {
@@ -224,7 +236,8 @@ export async function completar(ajustes, mensajes, { max_tokens = 1500, temperat
 }
 
 // Devuelve { texto, derivar, motivo }.
-export async function responder(ajustes, historial, documentos = '', extra = {}) {
+export async function responder(ajustesGuardados, historial, documentos = '', extra = {}) {
+  const ajustes = ajustesRespuesta(ajustesGuardados);
   const cuerpo = {
     messages: armarMensajes(ajustes, historial, documentos, extra),
     tools: HERRAMIENTAS,

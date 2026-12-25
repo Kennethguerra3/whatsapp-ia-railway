@@ -557,7 +557,7 @@ function vistaInicio(d, ctx) {
 
   const pasos = [
     { hecho: conectado, texto: 'Vincula tu WhatsApp con el código de arriba.' },
-    { hecho: iaLista, texto: usaAgy(a) ? 'Inicia sesión con tu cuenta de Google en <a href="/?ver=ajustes">Ajustes</a>.' : 'Pega la clave de tu proveedor de IA en <a href="/?ver=ajustes">Ajustes</a>.' },
+    { hecho: iaLista, texto: usaAgy(a) ? 'Inicia sesión con tu cuenta de Google en <a href="/?ver=ajustes">Ajustes</a>.' : 'Pega la clave de tu IA o inicia sesión con tu cuenta de Google en <a href="/?ver=ajustes">Ajustes</a>.' },
     { hecho: sabeAlgo, texto: 'Dale la dirección de tu web o sube tu catálogo, carta o preguntas frecuentes en <a href="/?ver=conocimiento">Lo que sabe</a>.' },
   ];
   const empezar = pasos.every((p) => p.hecho)
@@ -696,7 +696,7 @@ function seccionMedios(d, a) {
   const opcion = (valor, titulo, texto) =>
     `<label class="interruptor"><input type="radio" name="medios" value="${valor}"${modo === valor ? ' checked' : ''}><span><strong>${titulo}</strong><span>${texto}</span></span></label>`;
   return `<div class="sub" id="audios"${usaAgy(a) ? ' hidden' : ''}><h3>Notas de voz, imágenes y documentos</h3>
-<p>Gemini escucha las notas de voz, mira las imágenes y lee los documentos que te mandan. Le pasa el texto a la IA de arriba, que es la que responde.</p>
+<p>Gemini escucha las notas de voz, mira las imágenes y lee los documentos que te mandan. Le pasa el texto a la IA de arriba, que es la que responde. Si no pegaste una clave arriba, Gemini también responde.</p>
 ${opcion('agy', 'Mi suscripción de Google (sin clave)', 'Gemini lee con tu suscripción.')}
 <div id="medios-agy"${modo === 'agy' ? '' : ' hidden'}>${d.agyError ? `<p class="error" role="alert">${esc(d.agyError)}</p>` : ''}${accionesGoogle(d, true)}</div>
 ${opcion('gemini', 'Una clave de Gemini', 'Clave gratis de aistudio.google.com.')}
@@ -722,7 +722,7 @@ ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
 <form method="post" action="/ajustes"><input type="hidden" name="vista" value="ajustes"><input type="hidden" name="bot_activo_campo" value="1">
 
 <section class="panel" id="ia" aria-labelledby="t-ia"><header><h2 id="t-ia">Inteligencia artificial</h2><p>La IA que escribe las respuestas.</p></header>
-<p class="ia-estado ${iaLista ? 'lista' : 'falta'}">${usaAgy(a) ? (iaLista ? 'Sesión abierta con tu cuenta de Google: el asistente puede responder.' : 'Falta iniciar sesión con tu cuenta de Google: sin ella el asistente no responde.') : iaLista ? 'Clave guardada: el asistente puede responder.' : 'Falta la clave: sin ella el asistente no responde.'}</p>
+<p class="ia-estado ${iaLista ? 'lista' : 'falta'}">${usaAgy(a) ? (iaLista ? 'Sesión abierta con tu cuenta de Google: el asistente puede responder.' : 'Falta iniciar sesión con tu cuenta de Google: sin ella el asistente no responde.') : a.ia_clave ? (iaLista ? 'Clave guardada: el asistente puede responder.' : 'Falta la clave: sin ella el asistente no responde.') : iaLista ? `Sin clave: responde Gemini con tu ${modoMedios(a) === 'gemini' ? 'clave de Gemini' : 'cuenta de Google'}. Si pegas una clave, responde esa IA.` : 'Falta la clave. Si no tienes una, inicia sesión con tu cuenta de Google más abajo, en Notas de voz, imágenes y documentos, y responderá Gemini.'}</p>
 <div class="dos"><div class="campo"><label for="proveedor">Proveedor</label><select name="proveedor" id="proveedor">${opciones}</select></div>
 <div class="campo" id="campo-clave"${usaAgy(a) ? ' hidden' : ''}><label for="ia_clave">Clave de la API</label><input type="password" id="ia_clave" name="ia_clave" autocomplete="off" placeholder="${a.ia_clave ? 'Guardada. Déjala vacía para no cambiarla' : 'Pega aquí tu clave'}"></div></div>
 <p id="ayuda-clave" style="margin:-6px 0 0;color:var(--suave);font-size:.9rem">${esc(AYUDA_CLAVE[a.proveedor] || '')}</p>
@@ -731,7 +731,7 @@ ${d.guardado ? '<p class="aviso" role="status">Cambios guardados.</p>' : ''}
 <div class="campo"><label for="ia_url">URL de la API</label><input type="text" name="ia_url" id="ia_url" value="${esc(a.ia_url)}"></div></div>
 <p class="acciones" style="margin-top:12px"><button class="sec" formaction="/modelos">Ver los modelos de mi proveedor</button></p>
 ${modelos}
-${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_clave" value="si"><span><strong>Borrar la clave guardada</strong><span>El asistente dejará de responder hasta que pegues otra.</span></span></label>' : ''}
+${a.ia_clave ? '<label class="interruptor" style="margin-top:12px"><input type="checkbox" name="borrar_clave" value="si"><span><strong>Borrar la clave guardada</strong><span>Sin clave responderá Gemini con tu cuenta de Google o con tu clave de Gemini.</span></span></label>' : ''}
 </details>
 ${seccionMedios(d, a)}</section>
 
@@ -871,7 +871,12 @@ export function paginaPanel(d) {
   const vista = ['inicio', 'conocimiento', 'ajustes'].includes(d.vista) ? d.vista : 'inicio';
   const ctx = {
     a,
-    iaLista: usaAgy(a) ? Boolean(d.agy && d.agy.conectado) : Boolean(a.ia_url && a.ia_modelo && a.ia_clave),
+    // Sin clave responde Gemini: con la clave de Gemini o con la sesión de Google.
+    iaLista: usaAgy(a)
+      ? Boolean(d.agy && d.agy.conectado)
+      : a.ia_clave
+        ? Boolean(a.ia_url && a.ia_modelo)
+        : modoMedios(a) === 'gemini' || Boolean(d.agy && d.agy.conectado),
     conectado: d.estado === 'open',
     sabeAlgo: Boolean((a.informacion || '').trim()) || (d.documentos || []).length > 0,
   };
