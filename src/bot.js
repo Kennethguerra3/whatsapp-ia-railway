@@ -8,7 +8,7 @@
 // - Varios mensajes seguidos del cliente se responden juntos (espera corta).
 import * as db from './db.js';
 import * as evo from './evolution.js';
-import { responder, completar, describirImagen, transcribirAudio, leerDocumento, iaConfigurada, modoMedios } from './ia.js';
+import { responder, completar, describirImagen, transcribirAudio, leerDocumento, verVideo, iaConfigurada, modoMedios } from './ia.js';
 import { contextoPara } from './documentos.js';
 import { resumirContacto, CADA_N_MENSAJES, aprenderEstilo, MIN_MENSAJES_ESTILO } from './memoria.js';
 
@@ -142,6 +142,7 @@ const DESCRIPCION_TIPO = {
   audioMessage: 'una nota de voz',
   imageMessage: 'una imagen',
   videoMessage: 'un video',
+  ptvMessage: 'un video',
   documentMessage: 'un documento',
   documentWithCaptionMessage: 'un documento',
   stickerMessage: 'un sticker',
@@ -275,15 +276,18 @@ export function tiempoLectura(texto, azar = Math.random) {
   return Math.round(Math.min(6000, 1500 + 2000 * azar() + 15 * String(texto || '').length));
 }
 
-// Notas de voz, imágenes, stickers y documentos que Gemini pasa a texto.
+// Notas de voz, imágenes, videos, stickers y documentos que Gemini pasa a texto.
+// ptvMessage es el video redondo que se graba desde el chat.
 const MEDIOS_ENTENDIBLES = {
   audioMessage: 'audio',
   imageMessage: 'imagen',
+  videoMessage: 'video',
+  ptvMessage: 'video',
   stickerMessage: 'imagen',
   documentMessage: 'documento',
   documentWithCaptionMessage: 'documento',
 };
-const NOMBRE_CLASE = { audio: 'una nota de voz', imagen: 'una imagen', documento: 'un documento' };
+const NOMBRE_CLASE = { audio: 'una nota de voz', imagen: 'una imagen', video: 'un video', documento: 'un documento' };
 
 function nombreDocumento(m = {}) {
   const d = m.documentMessage || m.documentWithCaptionMessage?.message?.documentMessage || {};
@@ -291,7 +295,7 @@ function nombreDocumento(m = {}) {
 }
 
 // Devuelve el mensaje como texto ("(nota de voz: …)", "(envió una imagen: …)") o null.
-export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio, leerDocumento }, descargar = evo.descargarMedio) {
+export async function medioATexto(datos, ajustes, ia = { describirImagen, transcribirAudio, leerDocumento, verVideo }, descargar = evo.descargarMedio) {
   const clase = MEDIOS_ENTENDIBLES[datos.messageType];
   if (!clase) return null;
   if (!iaConfigurada(ajustes)) {
@@ -315,6 +319,18 @@ export async function medioATexto(datos, ajustes, ia = { describirImagen, transc
       if (t && t !== '(inaudible)') return `(nota de voz: ${t.slice(0, 3000)})`;
       console.log(`Gemini no entendió una nota de voz (${medio.mimetype || 'sin tipo'}, ${Math.round(String(medio.base64 || '').length * 0.75 / 1024)} KB). Respondió: ${String(t || '(vacío)').slice(0, 200)}`);
       return '(envió una nota de voz que no se entiende)';
+    }
+    if (clase === 'video') {
+      const inicio = Date.now();
+      const t = await ia.verVideo(ajustes, medio);
+      console.log(`Video leído en ${Date.now() - inicio} ms (modo ${modoMedios(ajustes)}).`);
+      if (!t) {
+        console.log(`No se leyó un video (${medio.mimetype || 'sin tipo'}): la IA que lee no ve videos o volvió vacío.`);
+        return null;
+      }
+      const leyenda = textoDelMensaje(datos.message);
+      const que = /^\(no se entiende\)\.?$/i.test(t) ? 'un video que no se entiende' : `un video: ${t.slice(0, 3000)}`;
+      return `(envió ${que})${leyenda ? ` ${leyenda}` : ''}`;
     }
     if (clase === 'documento') {
       const nombre = nombreDocumento(datos.message);

@@ -108,7 +108,7 @@ export async function marcarLeido(key) {
   });
 }
 
-// Descarga el audio, la imagen o el sticker de un mensaje. Devuelve { base64, mimetype } o null.
+// Descarga el audio, la imagen, el video, el sticker o el documento de un mensaje. Devuelve { base64, mimetype } o null.
 export async function descargarMedio(datos) {
   const r = await llamar('POST', `/chat/getBase64FromMediaMessage/${INSTANCIA}`, { message: { key: datos.key, message: datos.message }, convertToMp4: false }, 60000);
   // Si el webhook ya trae el archivo (opción base64 de Evolution), se usa ese.
@@ -122,6 +122,8 @@ export async function descargarMedio(datos) {
     r?.mimetype ||
     tipo.audioMessage?.mimetype ||
     tipo.imageMessage?.mimetype ||
+    tipo.videoMessage?.mimetype ||
+    tipo.ptvMessage?.mimetype ||
     tipo.stickerMessage?.mimetype ||
     tipo.documentMessage?.mimetype ||
     tipo.documentWithCaptionMessage?.message?.documentMessage?.mimetype ||

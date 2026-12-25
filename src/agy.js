@@ -143,9 +143,11 @@ async function turno(fn) {
 const EXT_IMAGEN = { 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const EXT_AUDIO = { mp3: 'mp3', wav: 'wav', aac: 'm4a', ogg: 'ogg' };
 const EXT_DOCUMENTO = { 'application/pdf': 'pdf', 'text/plain': 'txt', 'text/csv': 'csv', 'text/html': 'html', 'text/markdown': 'md', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const EXT_VIDEO = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-msvideo': 'avi', 'video/3gpp': '3gp' };
 
-// Convierte mensajes con formato OpenAI en un solo texto para agy. Las imágenes
-// y audios se guardan como archivos en la carpeta de trabajo y se nombran en el texto.
+// Convierte mensajes con formato OpenAI en un solo texto para agy. Las imágenes,
+// audios, documentos y videos se guardan como archivos en la carpeta de trabajo y
+// se nombran en el texto.
 export function mensajesATexto(mensajes) {
   const archivos = [];
   const partes = [];
@@ -171,9 +173,13 @@ export function mensajesATexto(mensajes) {
         // El nombre lo pone el servidor (nunca el que trae el archivo) para no salir de la carpeta.
         const d = String(p.file?.file_data || '').match(/^data:([^;]+);base64,(.+)$/);
         if (d) {
-          const nombre = `documento${archivos.length + 1}.${EXT_DOCUMENTO[d[1].toLowerCase()] || 'txt'}`;
+          const mime = d[1].toLowerCase();
+          const video = mime.startsWith('video/');
+          const nombre = video
+            ? `video${archivos.length + 1}.${EXT_VIDEO[mime] || 'mp4'}`
+            : `documento${archivos.length + 1}.${EXT_DOCUMENTO[mime] || 'txt'}`;
           archivos.push({ nombre, datos: Buffer.from(d[2], 'base64') });
-          trozos.push(`[Documento adjunto: archivo ${nombre} de esta carpeta]`);
+          trozos.push(`[${video ? 'Video' : 'Documento'} adjunto: archivo ${nombre} de esta carpeta]`);
         }
       }
     }

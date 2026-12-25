@@ -106,7 +106,7 @@ test('tiempoLectura: unos segundos antes de empezar a escribir', async () => {
   assert.equal(tiempoLectura('x'.repeat(5000), () => 1), 6000);
 });
 
-test('medioATexto: nota de voz, imagen, sticker y proveedor que no escucha', async () => {
+test('medioATexto: nota de voz, imagen, sticker, video y proveedor que no escucha', async () => {
   const { medioATexto } = await import('../src/bot.js');
   const ajustes = { ia_clave: 'k' };
   const descargar = async () => ({ base64: 'AAAA', mimetype: 'audio/ogg' });
@@ -121,7 +121,15 @@ test('medioATexto: nota de voz, imagen, sticker y proveedor que no escucha', asy
   assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, ajustes, { ...ia, transcribirAudio: async () => '(inaudible)' }, descargar), '(envió una nota de voz que no se entiende)');
   // Sin clave igual se lee: lo hace Gemini (suscripción de Google o clave de Gemini).
   assert.equal(await medioATexto({ messageType: 'audioMessage', message: {} }, {}, ia, descargar), '(nota de voz: hola, ¿tienen delivery?)');
-  assert.equal(await medioATexto({ messageType: 'videoMessage', message: {} }, ajustes, ia, descargar), null);
+  // Videos: Gemini dice qué se ve y lo que se habla; se conserva el texto que lo acompaña.
+  const iaVideo = { ...ia, verVideo: async () => 'Se ve: un perro en la playa. Dice: mira qué lindo' };
+  assert.equal(
+    await medioATexto({ messageType: 'videoMessage', message: { videoMessage: { caption: 'jaja' } } }, ajustes, iaVideo, descargar),
+    '(envió un video: Se ve: un perro en la playa. Dice: mira qué lindo) jaja',
+  );
+  assert.match(await medioATexto({ messageType: 'ptvMessage', message: {} }, ajustes, iaVideo, descargar), /^\(envió un video: Se ve: /);
+  assert.equal(await medioATexto({ messageType: 'videoMessage', message: {} }, ajustes, { ...ia, verVideo: async () => '(no se entiende)' }, descargar), '(envió un video que no se entiende)');
+  assert.equal(await medioATexto({ messageType: 'videoMessage', message: {} }, ajustes, { ...ia, verVideo: async () => null }, descargar), null);
   const falla = async () => { throw new Error('sin red'); };
   assert.equal(await medioATexto({ messageType: 'imageMessage', message: {} }, ajustes, ia, falla), null);
 });

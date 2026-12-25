@@ -54,6 +54,33 @@ test('mensajesATexto: un documento va a un archivo con nombre puesto por el serv
   assert.match(texto, /\[Documento adjunto: archivo documento1\.pdf de esta carpeta\]/);
 });
 
+test('mensajesATexto: un video va a un archivo de video', () => {
+  const { texto, archivos } = mensajesATexto([
+    { role: 'user', content: [{ type: 'text', text: 'Mira' }, { type: 'file', file: { filename: '', file_data: 'data:video/mp4;base64,AAAA' } }] },
+  ]);
+  assert.equal(archivos[0].nombre, 'video1.mp4');
+  assert.match(texto, /\[Video adjunto: archivo video1\.mp4 de esta carpeta\]/);
+});
+
+test('verVideo: con la clave de Gemini manda el video tal cual y rechaza los de más de 10 MB', async () => {
+  const { verVideo } = await import('../src/ia.js');
+  const original = globalThis.fetch;
+  let pedido;
+  globalThis.fetch = async (url, op) => {
+    pedido = { url, cuerpo: JSON.parse(op.body) };
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Se ve: una torta. Dice: feliz cumpleaños' }] } }] }), { status: 200 });
+  };
+  try {
+    const ajustes = { proveedor: 'anthropic', ia_url: 'https://api.anthropic.com/v1', ia_clave: 'sk-ant-x', audio_clave: 'AIza-x' };
+    assert.equal(await verVideo(ajustes, { base64: 'AAAA', mimetype: 'video/mp4' }), 'Se ve: una torta. Dice: feliz cumpleaños');
+    assert.match(pedido.url, /:generateContent$/);
+    assert.equal(pedido.cuerpo.contents[0].parts[1].inline_data.mime_type, 'video/mp4');
+    await assert.rejects(verVideo(ajustes, { base64: 'A'.repeat(14_000_001), mimetype: 'video/mp4' }), /10 MB/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test('Sin clave de Claude responde Gemini; con clave responde Claude', async () => {
   const { ajustesRespuesta, sinClavePrincipal } = await import('../src/ia.js');
   const claude = { proveedor: 'anthropic', ia_url: 'https://api.anthropic.com/v1', ia_modelo: 'claude-haiku-4-5', como_dueno: 'si' };
